@@ -33,6 +33,7 @@
 
 ## Release notes
 
+- [v0.7.3](./releases/Release_v0.7.3.md)
 - [v0.7.2](./releases/Release_v0.7.2.md)
 - [v0.7.1](./releases/Release_v0.7.1.md)
 - [v0.7.0](./releases/Release_v0.7.0.md)

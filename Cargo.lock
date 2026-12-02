@@ -1031,7 +1031,7 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crust"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "arboard",
@@ -1047,7 +1047,6 @@ dependencies = [
  "crust-ui",
  "crust-uploader",
  "crust-webview",
- "directories",
  "eframe",
  "egui",
  "futures-util",
@@ -1069,9 +1068,10 @@ dependencies = [
 
 [[package]]
 name = "crust-core"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "chrono",
+ "directories",
  "once_cell",
  "regex",
  "serde",
@@ -1084,12 +1084,11 @@ dependencies = [
 
 [[package]]
 name = "crust-emotes"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "async-trait",
  "bytes",
  "crust-core",
- "directories",
  "image",
  "lru",
  "reqwest",
@@ -1102,7 +1101,7 @@ dependencies = [
 
 [[package]]
 name = "crust-kick"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "chrono",
  "crust-core",
@@ -1119,12 +1118,11 @@ dependencies = [
 
 [[package]]
 name = "crust-storage"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "chrono",
  "crust-core",
  "crust-uploader",
- "directories",
  "keyring",
  "rusqlite",
  "serde",
@@ -1137,7 +1135,7 @@ dependencies = [
 
 [[package]]
 name = "crust-twitch"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -1158,13 +1156,12 @@ dependencies = [
 
 [[package]]
 name = "crust-ui"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "accesskit_consumer",
  "arboard",
  "chrono",
  "crust-core",
- "directories",
  "eframe",
  "egui",
  "egui_extras",
@@ -1180,10 +1177,10 @@ dependencies = [
 
 [[package]]
 name = "crust-uploader"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "chrono",
- "directories",
+ "crust-core",
  "image",
  "regex",
  "reqwest",
@@ -1196,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "crust-webview"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "pretty_assertions",
  "serde",
@@ -1209,7 +1206,7 @@ dependencies = [
 
 [[package]]
 name = "crust-webview-host"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "crust-webview",
  "serde_json",

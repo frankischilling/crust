@@ -17,7 +17,6 @@ image = { workspace = true }
 lru = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-directories = { workspace = true }
 bytes = { workspace = true }
 async-trait = "0.1"
 crust-core = { workspace = true }

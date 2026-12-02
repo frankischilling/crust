@@ -271,7 +271,7 @@ async fn stage_debian_update(update: &AvailableUpdate) -> Result<StagedDebianUpd
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 async fn make_stage_dir(version: &str) -> Result<PathBuf, String> {
-    let project_dirs = directories::ProjectDirs::from("dev", "crust", "crust")
+    let project_dirs = crust_core::profile::directories()
         .ok_or_else(|| "failed to resolve platform update directory".to_owned())?;
     let root = project_dirs.data_local_dir().join("updater");
     tokio::fs::create_dir_all(&root)

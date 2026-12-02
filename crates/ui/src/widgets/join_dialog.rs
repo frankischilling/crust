@@ -78,22 +78,12 @@ impl JoinDialog {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.set_width(width);
-                ui.label("Enter a channel name:");
-                let examples = match (allow_kick, allow_irc) {
-                    (true, true) => {
-                        "Examples: channel  |  kick:channel  |  ircs://irc.libera.chat/#rust"
-                    }
-                    (true, false) => "Examples: channel  |  kick:channel",
-                    (false, true) => "Examples: channel  |  ircs://irc.libera.chat/#rust",
-                    (false, false) => "Examples: channel  |  twitch:channel",
-                };
-                ui.label(egui::RichText::new(examples).small().weak());
-                ui.add_space(4.0);
+                let field = ui.label("Channel name or address");
                 let hint = match (allow_kick, allow_irc) {
-                    (true, true) => "channel  |  kick:channel  |  ircs://host[/#channel]",
-                    (true, false) => "channel  |  kick:channel",
-                    (false, true) => "channel  |  ircs://host[/#channel]",
-                    (false, false) => "channel  |  twitch:channel",
+                    (true, true) => "channel, kick:channel or ircs://host/#room",
+                    (true, false) => "channel or kick:channel",
+                    (false, true) => "channel or ircs://host/#room",
+                    (false, false) => "Twitch channel name",
                 };
                 let resp = ui.add(
                     egui::TextEdit::singleline(&mut self.buf)
@@ -102,6 +92,8 @@ impl JoinDialog {
                         .desired_width(f32::INFINITY),
                 );
 
+                let resp = resp.labelled_by(field.id);
+                if resp.changed() { self.error = None; }
                 if std::mem::take(&mut self.focus_input) {
                     resp.request_focus();
                 }

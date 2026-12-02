@@ -45,13 +45,13 @@ impl AccountSwitcherState {
 
         // Account switcher button
         let button_text = if current_username.is_empty() {
-            "No Account"
+            "Accounts"
         } else {
             current_username
         };
 
         if ui
-            .button(RichText::new(format!("👤 {}", button_text)).font(t::small()))
+            .button(RichText::new(button_text).font(t::small()))
             .clicked()
         {
             self.show_popup = !self.show_popup;
@@ -64,11 +64,11 @@ impl AccountSwitcherState {
                 .id(popup_id)
                 .collapsible(false)
                 .resizable(false)
-                .default_width(250.0)
+                .default_width(280.0_f32.min(ctx.screen_rect().width() - 24.0).max(120.0))
                 .show(ctx, |ui| {
-                    ui.set_min_width(250.0);
+                    ui.set_min_width(120.0_f32.min(ui.available_width()));
 
-                    ui.heading(RichText::new("Switch Account").font(t::body()));
+                    ui.label(RichText::new("Twitch accounts").font(t::heading()).strong());
                     ui.add_space(8.0);
 
                     // Accounts list
@@ -76,7 +76,7 @@ impl AccountSwitcherState {
                         .max_height(300.0)
                         .show(ui, |ui| {
                             for account in accounts {
-                                ui.horizontal(|ui| {
+                                ui.horizontal_wrapped(|ui| {
                                     let username_text = if account.is_active {
                                         RichText::new(&account.username)
                                             .font(t::body())
@@ -99,7 +99,7 @@ impl AccountSwitcherState {
 
                                     // Token status indicator
                                     let token_indicator =
-                                        if account.has_token { "🔑" } else { "⚠" };
+                                        if account.has_token { "Saved" } else { "Sign in" };
                                     let token_color = if account.has_token {
                                         t::green()
                                     } else {
@@ -122,9 +122,9 @@ impl AccountSwitcherState {
                                     if !account.is_active {
                                         if ui
                                             .button(
-                                                RichText::new("🗑").font(t::tiny()).color(t::red()),
+                                                RichText::new("Remove").font(t::tiny()).color(t::red()),
                                             )
-                                            .on_hover_text("Remove account")
+                                            .on_hover_text(format!("Remove @{} from Crust", account.username))
                                             .clicked()
                                         {
                                             action = Some(AccountSwitcherAction::Remove(
@@ -143,7 +143,7 @@ impl AccountSwitcherState {
 
                     // Add new account button
                     if ui
-                        .button(RichText::new("+ Add Account").font(t::body()))
+                        .button(RichText::new("Add account").font(t::body()))
                         .clicked()
                     {
                         action = Some(AccountSwitcherAction::AddNew);

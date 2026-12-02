@@ -30,7 +30,9 @@ static IRC_MSG_ID: AtomicU64 = AtomicU64::new(20_000_000_000);
 pub enum GenericIrcEvent {
     Connected {
         server: String,
+        nick: String,
     },
+    NickChanged { server: String, nick: String },
     Disconnected {
         server: String,
     },
@@ -605,6 +607,7 @@ impl ServerWorker {
                             self.registered = true;
                             self.emit(GenericIrcEvent::Connected {
                                 server: self.key.label(),
+                                nick: self.active_nick().to_owned(),
                             }).await;
 
                             // Auto-identify with NickServ if credentials are configured.
@@ -632,7 +635,10 @@ impl ServerWorker {
                             ) {
                                 if old_nick.eq_ignore_ascii_case(self.active_nick()) {
                                     self.nick = new_nick.clone();
-                                    self.confirmed_nick = Some(new_nick);
+                                    self.confirmed_nick = Some(new_nick.clone());
+                                    self.emit(GenericIrcEvent::NickChanged {
+                                        server: self.key.label(), nick: new_nick,
+                                    }).await;
                                 } else {
                                     let old_channel = format!("{IRC_QUERY_CHANNEL_PREFIX}{}", old_nick.to_ascii_lowercase());
                                     let new_channel = format!("{IRC_QUERY_CHANNEL_PREFIX}{}", new_nick.to_ascii_lowercase());
@@ -2157,7 +2163,7 @@ mod tests {
         assert_eq!(start.elapsed(), Duration::from_secs(30));
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn silent_servers_time_out_before_and_after_registration() {
         for registered in [false, true] {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -2174,14 +2180,17 @@ mod tests {
             if registered {
                 write.write_all(b":server 001 alice :Welcome\r\n").await.unwrap();
                 assert!(matches!(events.recv().await, Some(GenericIrcEvent::Connected { .. })));
+                tokio::time::pause();
                 tokio::time::advance(IRC_IDLE_INTERVAL).await;
                 reader.read_line(&mut line).await.unwrap();
                 assert_eq!(line, "PING :crust\r\n");
                 tokio::time::advance(IRC_PONG_TIMEOUT).await;
             } else {
+                tokio::time::pause();
                 tokio::time::advance(IRC_REGISTER_TIMEOUT).await;
             }
             let result = task.await.unwrap();
+            tokio::time::resume();
             assert!(matches!(result, Err(IrcSessionError::Io(error)) if error.kind() == std::io::ErrorKind::TimedOut));
         }
     }

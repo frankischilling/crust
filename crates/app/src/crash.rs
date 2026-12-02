@@ -93,7 +93,7 @@ static CRASH_SEQ: AtomicU64 = AtomicU64::new(0);
 /// Returns `None` when no project-dirs path is resolvable (headless
 /// test environments, unusual user contexts, etc.).
 pub fn crashes_dir() -> Option<PathBuf> {
-    directories::ProjectDirs::from("dev", "crust", "crust")
+    crust_core::profile::directories()
         .map(|dirs| dirs.data_dir().join("logs").join("crashes"))
 }
 

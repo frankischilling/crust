@@ -184,7 +184,11 @@ pub fn refresh_if_stale(
             .map(|hit| (hit.channel.clone(), hit.message.id))
     };
     state.last_seen_fingerprint = Some(fp);
-    state.results = run_search(&state.parsed, channels);
+    state.results = if state.regex_error.is_some() {
+        Vec::new()
+    } else {
+        run_search(&state.parsed, channels)
+    };
     group_results_by_channel(&mut state.results);
     state.selected_idx = selected
         .and_then(|(channel, id)| {
@@ -250,8 +254,7 @@ fn group_results_by_channel(hits: &mut [SearchHit]) {
 }
 
 use egui::{
-    Align, Button, CentralPanel, Context, Frame, Id, Key, RichText, ScrollArea, Stroke, Ui,
-    ViewportBuilder, ViewportClass, ViewportCommand, ViewportId,
+    Align, Context, Frame, Id, Key, RichText, ScrollArea, Stroke, Ui,
 };
 
 use crate::theme as t;
@@ -259,11 +262,6 @@ use crate::theme as t;
 use super::chrome;
 use super::message_list::{MessagePreviewActions, MessagePreviewCache, MessagePreviewContext,
     MessagePreviewResult};
-
-const WINDOW_DEFAULT_WIDTH: f32 = 520.0;
-const WINDOW_DEFAULT_HEIGHT: f32 = 380.0;
-const WINDOW_MIN_WIDTH: f32 = 360.0;
-const WINDOW_MIN_HEIGHT: f32 = 240.0;
 
 /// Output of one render passthe caller applies these to app state.
 #[derive(Default)]
@@ -274,90 +272,31 @@ pub struct GlobalSearchOutput {
     pub message_actions: MessagePreviewActions,
 }
 
-/// Render the global search viewport. Caller must have already called
-/// [`refresh_if_stale`] with the current channel map for this frame.
-pub fn show_global_search_window(
+/// Show cross-channel search in the workspace, above the active chat.
+pub fn show_global_search_bar(
     ctx: &Context,
     channels: &HashMap<ChannelId, ChannelState>,
     state: &mut GlobalSearchState,
-    always_on_top: bool,
     preview: MessagePreviewContext<'_>,
     animations_when_focused: bool,
 ) -> GlobalSearchOutput {
     let mut output = GlobalSearchOutput::default();
-    let viewport_id = ViewportId::from_hash_of("global_search");
-    let title = "Search all channels";
-    let level = if always_on_top {
-        egui::viewport::WindowLevel::AlwaysOnTop
-    } else {
-        egui::viewport::WindowLevel::Normal
-    };
-    let builder = ViewportBuilder::default()
-        .with_title(title)
-        .with_inner_size([WINDOW_DEFAULT_WIDTH, WINDOW_DEFAULT_HEIGHT])
-        .with_min_inner_size([WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT])
-        .with_resizable(true)
-        .with_close_button(true)
-        .with_active(true)
-        .with_window_level(level);
+    if !state.open {
+        return output;
+    }
+    if state.owns_keyboard(ctx) && !ctx.is_context_menu_open()
+        && ctx.input_mut(|i| crate::app::consume_exact_key(i, egui::Modifiers::NONE, Key::Escape))
+    {
+        state.close();
+        output.close_requested = true;
+        return output;
+    }
 
-    ctx.show_viewport_immediate(viewport_id, builder, |child_ctx, class| {
-        let owns_escape = !matches!(class, ViewportClass::Embedded) || state.owns_keyboard(child_ctx);
-        let esc = owns_escape && !child_ctx.is_context_menu_open()
-            && child_ctx.input_mut(|i| crate::app::consume_exact_key(i, egui::Modifiers::NONE, Key::Escape));
-        let close_requested = child_ctx.input(|i| i.viewport().close_requested());
-        if esc {
-            state.close();
-            output.close_requested = true;
-            if !matches!(class, ViewportClass::Embedded) {
-                child_ctx.send_viewport_cmd(ViewportCommand::Close);
-            }
-        }
-        if close_requested {
-            state.close();
-            output.close_requested = true;
-        }
-        if !state.open {
-            return;
-        }
-        let animate = !animations_when_focused || child_ctx.input(|input| input.focused);
-        let preview = MessagePreviewContext { animate_emotes: animate, ..preview };
-        match class {
-            ViewportClass::Embedded => {
-                let mut open = state.open;
-                egui::Window::new(title)
-                    .id(Id::new("global_search_window"))
-                    .default_width(WINDOW_DEFAULT_WIDTH)
-                    .min_width(WINDOW_MIN_WIDTH)
-                    .resizable(true)
-                    .collapsible(false)
-                    .constrain(true)
-                    .anchor(egui::Align2::CENTER_TOP, [0.0, 48.0])
-                    .frame(
-                        Frame::window(&child_ctx.style())
-                            .fill(t::bg_dialog())
-                            .corner_radius(t::RADIUS)
-                            .stroke(Stroke::new(1.0_f32, t::border_accent())),
-                    )
-                    .open(&mut open)
-                    .show(child_ctx, |ui| {
-                        render_body(ui, channels, state, &mut output, preview);
-                    });
-                state.open &= open;
-            }
-            _ => {
-                CentralPanel::default()
-                    .frame(
-                        chrome::card_frame()
-                            .fill(t::bg_dialog())
-                            .stroke(Stroke::new(1.0_f32, t::border_subtle()))
-                            .inner_margin(egui::Margin::same(12)),
-                    )
-                    .show(child_ctx, |ui| {
-                        render_body(ui, channels, state, &mut output, preview);
-                    });
-            }
-        }
+    let bounds = ctx.screen_rect().shrink(8.0);
+    let animate = !animations_when_focused || ctx.input(|input| input.focused);
+    let preview = MessagePreviewContext { animate_emotes: animate, ..preview };
+    chrome::search_overlay(ctx, Id::new("global_search_bar"), bounds, |ui| {
+        render_body(ui, channels, state, &mut output, preview);
     });
     output
 }
@@ -370,20 +309,26 @@ fn render_body(
     preview: MessagePreviewContext<'_>,
 ) {
     handle_keyboard(ui.ctx(), state, output);
-    render_header(ui, state, output);
-    ui.add_space(4.0);
-    ui.separator();
-    ui.add_space(4.0);
-    render_input(ui, state);
-    if let Some(err) = &state.regex_error {
+    render_input(ui, state, output);
+    if !state.open {
+        return;
+    }
+    if !state.input.trim().is_empty() {
+        ui.separator();
+        render_status(ui, state);
+    }
+    if state.input != state.last_parsed_input {
+        ui.label(RichText::new("Searching…").font(t::small()).color(t::text_secondary()));
+        ui.ctx().request_repaint();
+    } else if let Some(err) = &state.regex_error {
         ui.label(
             RichText::new(format!("Regex error: {err}"))
                 .font(t::small())
                 .color(t::red()),
         );
+    } else if !state.input.trim().is_empty() {
+        render_results(ui, channels, state, output, preview);
     }
-    ui.add_space(6.0);
-    render_results(ui, channels, state, output, preview);
     state.focused_control = ui.ctx().memory(|memory| memory.focused()).filter(|id| {
         ui.ctx().read_response(*id).is_some_and(|response| {
             response.layer_id == ui.layer_id() && ui.min_rect().contains_rect(response.rect)
@@ -391,65 +336,44 @@ fn render_body(
     });
 }
 
-fn render_header(ui: &mut Ui, state: &mut GlobalSearchState, output: &mut GlobalSearchOutput) {
-    chrome::dialog_header(ui, "Search all channels", None);
-    ui.add(
-        egui::Label::new(
-            RichText::new(
-                "Predicates: from: in: has: is: regex: badge: subtier:  |  !pred negates",
-            )
-            .font(t::small())
-            .color(t::text_muted()),
-        )
-        .wrap(),
-    );
+fn render_status(ui: &mut Ui, state: &GlobalSearchState) {
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .add(Button::new(RichText::new("Close").font(t::small())))
-            .on_hover_text("Close (Esc)")
-            .clicked()
-        {
-            state.close();
-            output.close_requested = true;
+        if !state.results.is_empty() && state.regex_error.is_none() && state.input == state.last_parsed_input {
+            let channel_count = state.results.chunk_by(|left, right| left.channel == right.channel).count();
+            let hits = state.results.len();
+            let results = if hits == 1 { "result" } else { "results" };
+            let rooms = if channel_count == 1 { "channel" } else { "channels" };
+            stat_pill(ui, format!("{hits} {results} in {channel_count} {rooms}"));
         }
-        if ui
-            .add(Button::new(RichText::new("Clear").font(t::small())))
-            .on_hover_text("Clear input and results")
-            .clicked()
-        {
-            state.clear();
-        }
-        let channel_count = state
-            .results
-            .chunk_by(|left, right| left.channel == right.channel)
-            .count();
-        let pill_text = if state.results.is_empty() {
-            "no hits".to_string()
-        } else {
-            format!("{} hits • {} channels", state.results.len(), channel_count)
-        };
-        stat_pill(ui, pill_text);
+        ui.add(egui::Label::new(
+            RichText::new("Filters include from:, in:, has:, is:, regex:, badge: and subtier:. Add ! to exclude a match.")
+                .font(t::tiny()).color(t::text_muted()),
+        ).wrap());
     });
 }
 
-fn render_input(ui: &mut Ui, state: &mut GlobalSearchState) {
-    let edit = egui::TextEdit::singleline(&mut state.input)
-        .id(Id::new("global_search_input"))
-        .hint_text("type query, e.g. from:angel has:link regex:\"^!\"")
-        .desired_width(f32::INFINITY)
-        .margin(egui::Margin::symmetric(8, 6));
-    let response = ui.add_sized([ui.available_width(), 30.0], edit);
-    if state.focus_input {
-        response.request_focus();
-        if let Some(mut editor) = egui::TextEdit::load_state(ui.ctx(), response.id) {
-            editor.cursor.set_char_range(Some(egui::text::CCursorRange::two(
-                egui::text::CCursor::new(0),
-                egui::text::CCursor::new(state.input.chars().count()),
-            )));
-            egui::TextEdit::store_state(ui.ctx(), response.id, editor);
+fn render_input(ui: &mut Ui, state: &mut GlobalSearchState, output: &mut GlobalSearchOutput) {
+    chrome::search_bar_row(ui, |ui| {
+        let close_width = chrome::search_close_width(ui);
+        let clear_width = chrome::search_action_width(ui, "Clear");
+        let gap = ui.spacing().item_spacing.x;
+        let show_clear = !state.input.is_empty();
+        let width = ui.available_width() - close_width - gap
+            - if show_clear { clear_width + gap } else { 0.0 };
+        let response = chrome::search_bar_input(
+            ui, Id::new("global_search_input"), &mut state.input, "Search all channels", width,
+        );
+        chrome::focus_search_input(ui, &response, &state.input, &mut state.focus_input);
+        if show_clear && chrome::search_action(ui, "Clear", clear_width, false)
+            .on_hover_text("Clear the search query").clicked()
+        {
+            state.clear();
         }
-        state.focus_input = false;
-    }
+        if chrome::search_close(ui, close_width).clicked() {
+            state.close();
+            output.close_requested = true;
+        }
+    });
 }
 
 fn render_results(
@@ -484,7 +408,7 @@ fn render_results(
                     RichText::new(if state.input.trim().is_empty() {
                         "Type a query to search."
                     } else {
-                        "No matches."
+                        "No matches in loaded messages."
                     })
                     .font(t::small())
                     .color(t::text_muted()),
@@ -775,6 +699,7 @@ fn stat_pill(ui: &mut Ui, text: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::CentralPanel;
     use super::super::message_list::PreviewTestState;
     use chrono::{Duration, Utc};
     use crust_core::model::{MessageFlags, MsgKind, Sender, UserId};
@@ -948,7 +873,8 @@ mod tests {
                         },
                         |ctx| {
                             egui::CentralPanel::default().show(ctx, |ui| {
-                                render_header(ui, &mut search, &mut output);
+                                render_input(ui, &mut search, &mut output);
+                                render_status(ui, &search);
                                 render_group_header(ui, &channel, 1500, false, &mut pending, &mut output);
                             });
                         },
@@ -995,7 +921,8 @@ mod tests {
                     },
                     |ctx| {
                         egui::CentralPanel::default().show(ctx, |ui| {
-                            render_header(ui, &mut search, &mut output);
+                            render_input(ui, &mut search, &mut output);
+                            render_status(ui, &search);
                             render_group_header(ui, &channel, 1500, false, &mut pending, &mut output);
                         });
                     },
@@ -1052,8 +979,9 @@ mod tests {
     }
 
     #[test]
-    fn embedded_close_button_keeps_the_search_window_closed() {
+    fn search_bar_close_keeps_the_workspace_open() {
         let ctx = Context::default();
+        ctx.set_embed_viewports(false);
         let channels = HashMap::new();
         let preview = PreviewTestState::default();
         let mut search = GlobalSearchState::default();
@@ -1067,16 +995,18 @@ mod tests {
         };
         let mut shapes = Vec::new();
         for _ in 0..2 {
-            shapes = ctx.run(input(), |ctx| {
-                show_global_search_window(ctx, &channels, &mut search, false, preview.context(), true);
-            }).shapes;
+            let rendered = ctx.run(input(), |ctx| {
+                show_global_search_bar(ctx, &channels, &mut search, preview.context(), true);
+            });
+            assert_eq!(rendered.viewport_output.len(), 1);
+            shapes = rendered.shapes;
         }
         let close_position = shapes.iter().find_map(|shape| match &shape.shape {
             egui::epaint::Shape::Text(text) if text.galley.text() == "Close" => {
                 Some(text.pos + text.galley.size() * 0.5)
             }
             _ => None,
-        }).expect("Close button should be visible in the embedded search window");
+        }).expect("Close button should be visible in the search bar");
         let mut close_requested = false;
         for pressed in [true, false] {
             let mut frame_input = input();
@@ -1090,8 +1020,8 @@ mod tests {
                 },
             ];
             let _ = ctx.run(frame_input, |ctx| {
-                close_requested |= show_global_search_window(
-                    ctx, &channels, &mut search, false, preview.context(), true,
+                close_requested |= show_global_search_bar(
+                    ctx, &channels, &mut search, preview.context(), true,
                 ).close_requested;
             });
         }

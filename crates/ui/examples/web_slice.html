@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Crust desktop slice</title>
+  <style>
+    body { margin: 0; background: #16191f; color: #eee; font: 15px system-ui; }
+    main { height: 75vh; overflow: auto; }
+    p { margin: 0; padding: 3px 12px; }
+    b { color: #bfa8ed; }
+    img { vertical-align: middle; }
+    textarea { width: 86%; font: inherit; }
+    button { font: inherit; }
+  </style>
+</head>
+<body>
+  <button id="detach">Open detached chat</button>
+  <main aria-label="Channel transcript"></main>
+  <label>#studio <textarea aria-label="Message studio" rows="2"></textarea></label>
+  <div id="completion" hidden>StudioWave</div>
+  <script>
+    const transcript = document.querySelector("main");
+    const editor = document.querySelector("textarea");
+    const suggestion = document.querySelector("#completion");
+    const emoteUri = "data:image/svg+xml," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle r="7" cx="8" cy="8" fill="gold"/></svg>'
+    );
+
+    function appendMessage(index) {
+      const row = document.createElement("p");
+      const sender = document.createElement("b");
+      sender.textContent = "Reader " + (index % 8) + "  ";
+      const emote = new Image(16, 16);
+      emote.src = emoteUri;
+      emote.alt = "StudioWave";
+      row.append(sender, "A message with an inline emote ", emote, " at row " + index);
+      transcript.append(row);
+    }
+
+    let count = 2000;
+    for (let index = 0; index < count; index++) {
+      appendMessage(index);
+    }
+    transcript.scrollTop = transcript.scrollHeight;
+
+    editor.addEventListener("input", () => {
+      suggestion.hidden = !editor.value.endsWith(":Stu");
+    });
+    editor.addEventListener("keydown", event => {
+      if (event.key === "Tab" && !suggestion.hidden) {
+        event.preventDefault();
+        editor.value = editor.value.slice(0, -4) + "StudioWave ";
+        suggestion.hidden = true;
+      }
+    });
+    document.querySelector("#detach").addEventListener("click", () => {
+      window.open(location.href, "_blank", "popup,width=450,height=450");
+    });
+
+    setInterval(() => {
+      const following = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 2;
+      appendMessage(count++);
+      if (following) {
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+    }, 100);
+  </script>
+</body>
+</html>

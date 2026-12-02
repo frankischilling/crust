@@ -13,7 +13,8 @@ in beta.
 - Tabs, a sidebar, nested horizontal and vertical chat panes, and a quick switch palette
 - Detached chat windows and transparent overlays with independent drafts, search, and filters
 - Twitch, BTTV, FFZ, and 7TV emotes, including animation and overlays, badges, and sender cosmetics
-- Reply threads, whispers, search, local history, highlights, and notification sounds
+- Reply threads, whispers, local history, highlights, and notification sounds
+- Floating search bars for the active channel and for all channels
 - Moderation queues, user cards, polls, predictions, and channel-points tools
 - Configurable shortcuts, command aliases, spellcheck, image uploads, and Streamlink integration
 - Lua commands, event callbacks, plugin windows, and settings pages
@@ -48,10 +49,11 @@ packaging, WSL setup, and the workspace layout.
 
 ## Screenshot
 
-![Chat view](img/demo.png)
+![The floating search bar in #paperclub, with chat and the channel list still visible](docs/images/desktop-review/channel-search.png)
 
-See the [interface audit](docs/AUDIT_UI_PERFORMANCE.md#native-interface-captures)
-for current settings and account-dialog captures.
+Press **Ctrl+F** to search the current channel or **Ctrl+Shift+F** to search
+across channels. The bar opens over chat and keeps the transcript in place.
+See the [desktop review](docs/DESKTOP_REVIEW.md#screenshots) for more screenshots.
 
 ## Documentation
 
@@ -60,7 +62,7 @@ for current settings and account-dialog captures.
 - [Chat recovery, previews, and image loading audit](docs/AUDIT_CHAT_RECOVERY_AND_PREVIEWS.md)
 - [Plugin API reference](docs/API.md)
 - [Example plugins](plugins/)
-- [Release notes v0.7.2](docs/releases/Release_v0.7.2.md)
+- [Release notes v0.7.3](docs/releases/Release_v0.7.3.md)
 
 ## Data paths
 

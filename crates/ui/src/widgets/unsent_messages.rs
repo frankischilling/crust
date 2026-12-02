@@ -107,10 +107,11 @@ impl UnsentMessages {
                             ui.add(egui::Label::new(format!("Reply to @{}: {}",
                                 reply.parent_display_name, reply.parent_msg_body)).wrap());
                         }
+                        let caption = ui.label(egui::RichText::new("Saved draft").font(t::small()).color(t::text_secondary()));
                         ui.add(egui::TextEdit::multiline(&mut message.text)
                             .id(egui::Id::new("unsent_message_draft").with((account_id, generation)))
                             .desired_width(f32::INFINITY)
-                            .desired_rows(3));
+                            .desired_rows(3)).labelled_by(caption.id);
                         if !can_restore {
                             ui.add(egui::Label::new("Open the original channel or thread with an empty composer to restore this draft.").wrap());
                         }

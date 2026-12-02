@@ -20,7 +20,6 @@ crust-core = { workspace = true }
 chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-directories = { workspace = true }
 regex = { workspace = true }
 smallvec = { workspace = true }
 rodio = { workspace = true }

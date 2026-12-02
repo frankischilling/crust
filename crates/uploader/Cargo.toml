@@ -18,4 +18,4 @@ tracing = { workspace = true }
 chrono = { workspace = true }
 image = { workspace = true }
 regex = { workspace = true }
-directories = { workspace = true }
+crust-core.workspace = true

@@ -17,7 +17,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use chrono::Utc;
-use directories::ProjectDirs;
 use serde::Deserialize;
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
@@ -369,7 +368,7 @@ impl LuaPluginHost {
         }
         #[cfg(not(test))]
         {
-            ProjectDirs::from("dev", "crust", "crust")
+            crust_core::profile::directories()
                 .map(|dirs| dirs.data_dir().join("plugins"))
                 .unwrap_or_else(|| PathBuf::from("plugins"))
         }
@@ -5197,7 +5196,7 @@ fn event_kind(event: &AppEvent) -> Option<PluginEventKind> {
         AppEvent::SharedChannelResolved { .. } => return None,
         // Shared-chat session snapshot drives the viewer-total banner;
         // plugins already see mirrored messages on MessageReceived.
-        AppEvent::SharedChatSessionUpdated { .. } => return None,
+        AppEvent::SharedChatSessionUpdated { .. } | AppEvent::IrcIdentityChanged { .. } => return None,
         // Embedded webview state is a UI/auth concern; not surfaced to plugins.
         AppEvent::TwitchWebviewLoginState { .. }
         | AppEvent::TwitchWebviewBonusClaimed { .. } => return None,
@@ -6113,7 +6112,7 @@ unsafe fn make_event_table(L: *mut lua_State, event: &AppEvent) -> c_int {
         // Shared-chat source-channel metadata is UI-only.
         AppEvent::SharedChannelResolved { .. } => {}
         // Shared-chat viewer-total banner is UI-only.
-        AppEvent::SharedChatSessionUpdated { .. } => {}
+        AppEvent::SharedChatSessionUpdated { .. } | AppEvent::IrcIdentityChanged { .. } => {}
         // Silent usercard follow-age result is a popup-only concern.
         AppEvent::UserCardFollowAgeLoaded { .. } => {}
         // Channel-points auto-claim feedback is UI/analytics-only.

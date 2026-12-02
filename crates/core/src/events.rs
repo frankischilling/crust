@@ -828,6 +828,8 @@ pub enum AppEvent {
         /// Username of the account that auto-logs in on startup, if set.
         default: Option<String>,
     },
+    /// The server confirmed the local nickname or closed the connection.
+    IrcIdentityChanged { server: ChannelId, nick: Option<String> },
     /// The topic for an IRC channel was set or changed.
     IrcTopicChanged {
         channel: ChannelId,
@@ -1377,6 +1379,7 @@ impl AppEvent {
             Self::SharedChatSessionUpdated { .. } => "SharedChatSessionUpdated",
             Self::LinkPreviewReady { .. } => "LinkPreviewReady",
             Self::AccountListUpdated { .. } => "AccountListUpdated",
+            Self::IrcIdentityChanged { .. } => "IrcIdentityChanged",
             Self::IrcTopicChanged { .. } => "IrcTopicChanged",
             Self::ChannelEmotesLoaded { .. } => "ChannelEmotesLoaded",
             Self::BetaFeaturesUpdated { .. } => "BetaFeaturesUpdated",

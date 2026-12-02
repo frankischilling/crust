@@ -739,6 +739,7 @@ impl EmotePicker {
                     .on_hover_text("Prefer a provider after search matches and favorites.");
                 ui.separator();
 
+                let searching = !self.filter.trim().is_empty();
                 let display_indices =
                     self.display_indices_for(next_active_view, next_provider_boost.as_deref());
 
@@ -746,7 +747,7 @@ impl EmotePicker {
                     ui.vertical_centered(|ui| {
                         ui.add_space(40.0);
                         ui.label(
-                            RichText::new("No emotes")
+                            RichText::new(if searching { "No matching emotes" } else { "No emotes in this collection" })
                                 .color(t::placeholder_text())
                                 .italics(),
                         );

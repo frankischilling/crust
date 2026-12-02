@@ -10,7 +10,6 @@ use tokio::io::AsyncReadExt;
 use tokio::sync::broadcast;
 
 use bytes::Bytes;
-use directories::ProjectDirs;
 use lru::LruCache;
 use tracing::debug;
 
@@ -142,7 +141,7 @@ impl Drop for InFlightRequest {
 
 impl EmoteCache {
     pub fn new() -> Result<Self, EmoteError> {
-        let dirs = ProjectDirs::from("dev", "crust", "crust")
+        let dirs = crust_core::profile::directories()
             .ok_or_else(|| EmoteError::Io(std::io::Error::other("no config dir")))?;
         let disk_dir = dirs.cache_dir().join("emotes");
         Self::with_disk_dir(disk_dir)

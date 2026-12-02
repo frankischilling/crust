@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use directories::ProjectDirs;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -225,7 +224,7 @@ pub async fn upload_image(
 
 /// Resolve the default log location (`$CONFIG_DIR/crust/ImageUploader.json`).
 pub fn default_log_dir() -> Option<PathBuf> {
-    let dirs = ProjectDirs::from("dev", "crust", "crust")?;
+    let dirs = crust_core::profile::directories()?;
     Some(dirs.config_dir().to_path_buf())
 }
 

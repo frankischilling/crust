@@ -1,3 +1,4 @@
 /target/
 /dist/
 /.audit/
+/scripts/__pycache__/

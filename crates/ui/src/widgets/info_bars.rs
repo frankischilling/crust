@@ -37,6 +37,8 @@ pub fn show_channel_info_bars(
             return;
         }
         if !active_ch.is_twitch() {
+            let topic = state.channels.get(active_ch).and_then(|channel| channel.topic.as_deref()).unwrap_or("");
+            if !topic.is_empty() || has_host_panels_for_slot(plugin_ui, PluginUiHostSlot::ChannelHeader) {
             TopBottomPanel::top("stream_info_bar")
                 .frame(
                     Frame::new()
@@ -58,11 +60,6 @@ pub fn show_channel_info_bars(
                         "#"
                     };
                     let platform = if active_ch.is_kick() { "Kick" } else { "IRC" };
-                    let topic = state
-                        .channels
-                        .get(active_ch)
-                        .and_then(|ch| ch.topic.as_deref())
-                        .unwrap_or("");
                     let bar_w = ui.available_width();
                     ui.horizontal(|ui| {
                         ui.add(
@@ -103,6 +100,7 @@ pub fn show_channel_info_bars(
                         );
                     }
                 });
+            }
         } else {
             let login = active_ch.display_name().to_ascii_lowercase();
             let status = stream_statuses.get(&login);

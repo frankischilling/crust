@@ -178,10 +178,10 @@ impl CrashViewer {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.add(egui::Label::new(
-                            egui::RichText::new("Crust found reports from a previous session.").strong(),
+                            egui::RichText::new(if self.reports.len() == 1 { "One recovered report".to_owned() } else { format!("{} recovered reports", self.reports.len()) }).font(t::heading()).strong(),
                         ).wrap());
                         ui.add(egui::Label::new(
-                            egui::RichText::new("View a report to copy its contents. Delete removes its file; Close keeps it for later.")
+                            egui::RichText::new("Open a report to read or copy it. Close this window to keep the reports for later.")
                                 .small().weak(),
                         ).wrap());
                         ui.add_space(6.0);
@@ -216,7 +216,7 @@ impl CrashViewer {
                                             egui::RichText::new(&report.file_name).small().weak(),
                                         ).truncate()).on_hover_text(&report.file_name);
                                         ui.horizontal_wrapped(|ui| {
-                                            if ui.button(if is_selected { "Hide" } else { "View" }).clicked() {
+                                            if ui.button(if is_selected { "Hide details" } else { "View" }).clicked() {
                                                 selected = Some(index);
                                             }
                                             if ui.button("Delete").clicked() {

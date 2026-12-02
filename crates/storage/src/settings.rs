@@ -7,7 +7,6 @@ use crust_core::highlight::HighlightRule;
 use crust_core::hotkeys::KeyBinding;
 use crust_core::model::ModActionPreset;
 use crust_uploader::UploaderConfig;
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use tracing::{error, info};
 
@@ -747,6 +746,13 @@ impl Default for AppSettings {
 const KEYRING_SERVICE: &str = "crust-twitch-client";
 const KEYRING_ENTRY: &str = "oauth-token";
 
+fn keyring_service() -> std::borrow::Cow<'static, str> {
+    match crust_core::profile::name() {
+        Some(name) => format!("{KEYRING_SERVICE}-{name}").into(),
+        None => KEYRING_SERVICE.into(),
+    }
+}
+
 fn account_keyring_key(username: &str) -> String {
     format!("oauth-token-{}", username.to_lowercase())
 }
@@ -827,7 +833,7 @@ impl SettingsStore {
 
     /// Construct and ensure config directory exists.
     pub fn new() -> Result<Self, StorageError> {
-        let dirs = ProjectDirs::from("dev", "crust", "crust")
+        let dirs = crust_core::profile::directories()
             .ok_or_else(|| StorageError::Io(std::io::Error::other("cannot find config dir")))?;
         let config_dir = dirs.config_dir().to_path_buf();
         std::fs::create_dir_all(&config_dir)?;
@@ -935,7 +941,7 @@ impl SettingsStore {
     /// second load->modify->save cycle.
     pub fn try_save_account_keyring(&self, username: &str, token: &str) {
         let key = account_keyring_key(username);
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, &key) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), &key) {
             if let Err(e) = entry.set_password(token) {
                 tracing::debug!("Keyring write skipped for {username}: {e}");
             }
@@ -945,7 +951,7 @@ impl SettingsStore {
     /// Save a token for the given account in the OS keyring and settings file.
     pub fn save_account_token(&self, username: &str, token: &str) -> Result<(), StorageError> {
         let key = account_keyring_key(username);
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, &key) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), &key) {
             if let Err(e) = entry.set_password(token) {
                 tracing::warn!("Keyring write failed for {username} ({e}), using settings file");
             }
@@ -969,7 +975,7 @@ impl SettingsStore {
     /// Load a token for the given account from keyring or settings file.
     pub fn load_account_token(&self, username: &str) -> Option<String> {
         let key = account_keyring_key(username);
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, &key) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), &key) {
             if let Ok(t) = entry.get_password() {
                 if !t.is_empty() {
                     return Some(t);
@@ -994,7 +1000,7 @@ impl SettingsStore {
     pub fn delete_account(&self, username: &str) -> Result<(), StorageError> {
         // Remove from keyring
         let key = account_keyring_key(username);
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, &key) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), &key) {
             let _ = entry.delete_credential();
         }
         let mut settings = self.load();
@@ -1008,7 +1014,7 @@ impl SettingsStore {
 
     pub fn save_token(&self, token: &str) -> Result<(), StorageError> {
         // Try OS keyring first; fall back silently to settings file.
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ENTRY) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), KEYRING_ENTRY) {
             if let Err(e) = entry.set_password(token) {
                 tracing::warn!("Keyring unavailable ({e}), storing token in settings file");
             }
@@ -1021,7 +1027,7 @@ impl SettingsStore {
 
     /// Try to save the token to the OS keyring only - does not touch the settings file.
     pub fn try_save_keyring(&self, token: &str) {
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ENTRY) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), KEYRING_ENTRY) {
             if let Err(e) = entry.set_password(token) {
                 tracing::debug!("Keyring save skipped: {e}");
             }
@@ -1030,7 +1036,7 @@ impl SettingsStore {
 
     pub fn load_token(&self) -> Option<String> {
         // Try OS keyring first.
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ENTRY) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), KEYRING_ENTRY) {
             if let Ok(token) = entry.get_password() {
                 if !token.is_empty() {
                     return Some(token);
@@ -1047,7 +1053,7 @@ impl SettingsStore {
     }
 
     pub fn delete_token(&self) -> Result<(), StorageError> {
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ENTRY) {
+        if let Ok(entry) = keyring::Entry::new(&keyring_service(), KEYRING_ENTRY) {
             let _ = entry.delete_credential();
         }
         // Also clear from settings file.
