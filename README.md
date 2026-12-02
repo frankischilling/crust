@@ -49,7 +49,7 @@ packaging, WSL setup, and the workspace layout.
 
 ## Screenshot
 
-![Crust showing a channel search bar over the chat transcript, with the channel list on the left](docs/images/desktop-review/channel-search.png)
+![The floating search bar in #paperclub, with chat and the channel list still visible](docs/images/desktop-review/channel-search.png)
 
 Press **Ctrl+F** to search the current channel or **Ctrl+Shift+F** to search
 across channels. The bar opens over chat and keeps the transcript in place.
