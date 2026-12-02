@@ -6,7 +6,6 @@ use crust_core::model::{
     ChannelId, ChatMessage, HistoryCursor, MessageFlags, MessageId, ModerationAction,
     ModerationState, ModerationTarget, MsgKind, Sender, UserId, MODERATION_RULE_LIMIT,
 };
-use directories::ProjectDirs;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
 use crate::StorageError;
@@ -117,7 +116,7 @@ pub struct LogStore {
 
 impl LogStore {
     pub fn new() -> Result<Self, StorageError> {
-        let dirs = ProjectDirs::from("dev", "crust", "crust")
+        let dirs = crust_core::profile::directories()
             .ok_or_else(|| StorageError::Io(std::io::Error::other("cannot find config dir")))?;
         let base = dirs.data_dir().join("logs");
         std::fs::create_dir_all(&base)?;

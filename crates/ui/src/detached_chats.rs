@@ -58,6 +58,19 @@ impl DetachedChat {
         }
     }
 
+    pub(super) fn switch_label(&self) -> &'static str {
+        match (self.settings.overlay, self.settings.click_through) {
+            (true, true) => "Click-through overlay",
+            (true, false) => "Interactive overlay",
+            _ => "Chat window",
+        }
+    }
+
+    pub(super) fn raise(&self, ctx: &Context) {
+        ctx.send_viewport_cmd_to(self.viewport_id(), ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd_to(self.viewport_id(), ViewportCommand::Focus);
+    }
+
     fn title(&self) -> String {
         format!(
             "{} - {} - Crust",
@@ -750,7 +763,7 @@ impl CrustApp {
             window.focus_input = true;
         }
         if !picker_was_open
-            && window.pane.search.open
+            && window.pane.search.owns_keyboard(ctx)
             && !ctx.is_context_menu_open()
             && ctx.input_mut(|input| {
                 consume_exact_key(input, egui::Modifiers::NONE, egui::Key::Escape)
@@ -806,6 +819,7 @@ impl CrustApp {
             if header.toggle_search_clicked {
                 if window.pane.search.open {
                     window.pane.search.close();
+                    window.focus_input = true;
                 } else {
                     window.pane.search.request_open();
                 }
@@ -855,7 +869,7 @@ impl CrustApp {
             let height = (t::chat_font_size() + 16.0).max(t::bar_h())
                 + (t::INPUT_MARGIN.top + t::INPUT_MARGIN.bottom) as f32
                 + 2.0
-                + crate::widgets::chat_input::chat_input_counter_height(
+                + crate::widgets::chat_input::chat_input_extra_height(
                     &ctx,
                     rect.width() - 4.0,
                     &channel,
@@ -883,7 +897,7 @@ impl CrustApp {
                 hotkey_bindings: &self.hotkey_bindings,
                 channel: &channel,
                 logged_in: self.state.auth.logged_in,
-                username: self.state.auth.username.as_deref(),
+                username: self.irc_status_panel.composer_identity(&channel, self.state.auth.username.as_deref()),
                 emote_catalog: self
                     .input_emote_catalogs
                     .get(&channel)
@@ -927,35 +941,22 @@ impl CrustApp {
                 window.picker.toggle();
             }
         }
+        let message_rect = egui::Rect::from_min_max(
+            egui::pos2(rect.left(), header_bottom.min(content_bottom)),
+            egui::pos2(rect.right(), content_bottom),
+        );
         if !passthrough && window.pane.search.open {
             if let Some(state) = self.state.channels.get(&channel) {
                 window.pane.search.local_history_exhausted = state.local_history_exhausted;
-                if should_use_search_window(rect.width()) {
-                    show_message_search_window(
-                        &ctx,
-                        &channel,
-                        &state.messages,
-                        &mut window.pane.search,
-                        self.always_on_top || window.settings.overlay,
-                    );
-                } else {
-                    let search_rect = egui::Rect::from_min_max(
-                        egui::pos2(rect.left(), header_bottom),
-                        egui::pos2(rect.right(), content_bottom.max(header_bottom)),
-                    );
-                    let mut search_ui = ui.new_child(
-                        egui::UiBuilder::new()
-                            .id_salt("detached_search")
-                            .max_rect(search_rect)
-                            .layout(egui::Layout::top_down(egui::Align::Min)),
-                    );
-                    search_ui.set_clip_rect(search_rect);
-                    header_bottom += show_message_search_inline(
-                        &mut search_ui,
-                        &channel,
-                        &state.messages,
-                        &mut window.pane.search,
-                    ) + 2.0;
+                show_message_search_bar(
+                    &ctx,
+                    message_rect.intersect(ui.clip_rect()),
+                    &channel,
+                    &state.messages,
+                    &mut window.pane.search,
+                );
+                if !window.pane.search.open {
+                    request_composer_focus(&ctx, Some(chat_composer_id(Some(window.pane.id))));
                 }
                 if window.pane.search.take_load_more_local_request() {
                     output.load_history = Some(
@@ -968,10 +969,6 @@ impl CrustApp {
                 }
             }
         }
-        let message_rect = egui::Rect::from_min_max(
-            egui::pos2(rect.left(), header_bottom.min(content_bottom)),
-            egui::pos2(rect.right(), content_bottom),
-        );
         if message_rect.height() <= 8.0 {
             return;
         }
@@ -1142,6 +1139,33 @@ mod tests {
     fn open(app: &mut CrustApp, overlay: bool) -> u64 {
         app.open_detached_chat(ChannelId::new("room"), PaneViewSettings::default(), overlay);
         app.detached_chats.open.last().unwrap().pane.id
+    }
+
+    #[test]
+    fn quick_switch_distinguishes_duplicate_windows_and_preserves_overlay_interaction() {
+        let (mut app, _) = app();
+        let id = open(&mut app, true);
+        open(&mut app, false);
+        app.detached_chats.open[0].settings.click_through = true;
+        app.detached_chats.open[0].pane.input_buf = "overlay draft".into();
+        app.quick_switch.query = "overlay".into();
+        let candidates = app.quick_switch_candidates();
+        assert_eq!(candidates.len(), 1);
+        assert!(matches!(candidates[0].entry, QuickSwitchEntry::Detached(found) if found == id));
+        let ctx = Context::default();
+        ctx.set_embed_viewports(false);
+        let viewport = app.detached_chats.open[0].viewport_id();
+        let output = ctx.run(Default::default(), |ctx| {
+            ctx.show_viewport_deferred(viewport, ViewportBuilder::default(), |_, _| {});
+            app.activate_quick_switch_entry(candidates[0].entry.clone(), ctx);
+        });
+        let overlay = &app.detached_chats.open[0];
+        assert!(overlay.settings.click_through);
+        assert_eq!(overlay.pane.input_buf, "overlay draft");
+        assert!(output.viewport_output[&overlay.viewport_id()].commands.iter()
+            .any(|command| matches!(command, ViewportCommand::Focus)));
+        app.quick_switch.query = "room".into();
+        assert_eq!(app.quick_switch_candidates().len(), 3);
     }
 
     #[test]

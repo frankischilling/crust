@@ -166,6 +166,7 @@ fn resolve_emote<'a>(
 }
 
 fn main() -> Result<()> {
+    crust_core::profile::initialize().map_err(anyhow::Error::msg)?;
     // SIGPIPE: handle broken pipe signals on Wayland
     // On Wayland, when a protocol socket (compositor, XWayland, portal)
     // dies, writes produce SIGPIPE. With Rust edition 2021 the default
@@ -569,7 +570,7 @@ fn main() -> Result<()> {
     let saved_pos = initial_settings.window_pos;
     let saved_max = initial_settings.window_maximized;
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Crust - Twitch, Kick & IRC Chat")
+        .with_title("Crust")
         // All viewports share a GL visual. Request alpha for overlays from startup;
         // the main window's panels still paint an opaque background.
         .with_transparent(true)
@@ -584,6 +585,9 @@ fn main() -> Result<()> {
         viewport = viewport.with_maximized(true);
     }
     let native_opts = eframe::NativeOptions {
+        persistence_path: crust_core::profile::name()
+            .and_then(|_| crust_core::profile::directories())
+            .map(|dirs| dirs.data_dir().join("window.ron")),
         viewport,
         ..Default::default()
     };
@@ -2195,9 +2199,10 @@ async fn reducer_loop(
                     continue;
                 }
                 match irc_evt {
-                    GenericIrcEvent::Connected { server } => {
+                    GenericIrcEvent::Connected { server, nick } => {
                         info!("IRC connected: {server}");
                         if let Some(ch) = ChannelId::parse_user_input(&server) {
+                            let _ = evt_tx.send(AppEvent::IrcIdentityChanged { server: ch.clone(), nick: Some(nick) }).await;
                             let msg = make_system_message(
                                 local_msg_id,
                                 ch,
@@ -2214,9 +2219,15 @@ async fn reducer_loop(
                                 .await;
                         }
                     }
+                    GenericIrcEvent::NickChanged { server, nick } => {
+                        if let Some(server) = ChannelId::parse_user_input(&server) {
+                            let _ = evt_tx.send(AppEvent::IrcIdentityChanged { server, nick: Some(nick) }).await;
+                        }
+                    }
                     GenericIrcEvent::Disconnected { server } => {
                         info!("IRC disconnected: {server}");
                         if let Some(ch) = ChannelId::parse_user_input(&server) {
+                            let _ = evt_tx.send(AppEvent::IrcIdentityChanged { server: ch.clone(), nick: None }).await;
                             let msg = make_system_message(
                                 local_msg_id,
                                 ch,
@@ -9097,7 +9108,7 @@ fn open_url_in_browser(url: &str) {
 }
 
 fn logs_folder_path() -> Option<std::path::PathBuf> {
-    directories::ProjectDirs::from("dev", "crust", "crust").map(|dirs| dirs.data_dir().join("logs"))
+    crust_core::profile::directories().map(|dirs| dirs.data_dir().join("logs"))
 }
 
 fn open_path_in_file_manager(path: &std::path::Path) {

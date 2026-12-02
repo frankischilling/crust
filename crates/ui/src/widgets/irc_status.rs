@@ -92,6 +92,7 @@ struct IrcServerStatus {
     dropped_connections: u32,
     reconnect_attempts: u32,
     current_nick: Option<String>,
+    composer_nick: Option<String>,
     username: Option<String>,
     realname: Option<String>,
     account_name: Option<String>,
@@ -141,6 +142,7 @@ impl IrcServerStatus {
             dropped_connections: 0,
             reconnect_attempts: 0,
             current_nick: None,
+            composer_nick: None,
             username: None,
             realname: None,
             account_name: None,
@@ -196,8 +198,21 @@ pub struct IrcStatusPanel {
 }
 
 impl IrcStatusPanel {
+    pub fn composer_identity<'a>(&'a self, channel: &ChannelId, twitch_username: Option<&'a str>) -> Option<&'a str> {
+        if !channel.is_irc() {
+            return twitch_username;
+        }
+        let (key, _) = IrcServerKey::from_channel(channel)?;
+        self.servers.get(&key)?.composer_nick.as_deref()
+    }
+
     pub fn on_event(&mut self, evt: &AppEvent) {
         match evt {
+            AppEvent::IrcIdentityChanged { server, nick } => {
+                if let Some((key, _)) = IrcServerKey::from_channel(server) {
+                    self.ensure_server(&key).composer_nick.clone_from(nick);
+                }
+            }
             AppEvent::ChannelJoined { channel } => {
                 if let Some((key, ch_name)) = IrcServerKey::from_channel(channel) {
                     let server = self.ensure_server(&key);
@@ -324,7 +339,7 @@ impl IrcStatusPanel {
                 if keys.is_empty() {
                     ui.label(
                         RichText::new(
-                            "No IRC servers tracked yet. Join an IRC server/channel first.",
+                            "Join an IRC room to see its connection status.",
                         )
                         .color(t::text_muted()),
                     );
@@ -1121,12 +1136,12 @@ impl IrcStatusPanel {
         let channel_name = preferred.or_else(|| names.first().map(|s| (*s).clone()));
         let Some(channel_name) = channel_name else {
             ui.label(
-                RichText::new("No IRC channel selected on this server yet.").color(t::text_muted()),
+                RichText::new("Select a room on this server.").color(t::text_muted()),
             );
             return;
         };
         let Some(ch) = server.channels.get(&channel_name) else {
-            ui.label(RichText::new("No channel status available yet.").color(t::text_muted()));
+            ui.label(RichText::new("Waiting for the server to report room status.").color(t::text_muted()));
             return;
         };
 
@@ -1313,7 +1328,7 @@ impl IrcStatusPanel {
 
     fn show_event_log(ui: &mut Ui, server: &IrcServerStatus, key: &IrcServerKey) {
         if server.event_log.is_empty() {
-            ui.label(RichText::new("No IRC lifecycle/protocol events yet.").color(t::text_muted()));
+            ui.label(RichText::new("No connection events yet.").color(t::text_muted()));
             return;
         }
         let id = egui::Id::new("irc_status_event_log").with(key.label());

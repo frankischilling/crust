@@ -22,6 +22,8 @@ mod classic_drafts;
 use classic_drafts::ClassicDraft;
 #[path = "detached_chats.rs"]
 mod detached_chats;
+#[path = "workspace_navigation.rs"]
+mod workspace_navigation;
 use detached_chats::DetachedChats;
 
 use crust_core::{
@@ -45,14 +47,14 @@ use crate::theme as t;
 use crate::widgets::{
     analytics::AnalyticsPanel,
     bytes_uri,
-    channel_list::ChannelList,
+    channel_list::{ChannelLabel, ChannelList, compact_badge_count, paint_row_count, paint_row_text},
     chat_input::{insert_picker_emote, invalidate_emote_completions, request_composer_focus, ChatInput},
     chrome::{self, ChromeIcon, IconButtonState},
     crash_viewer::{CrashReportMeta, CrashViewer},
     emote_picker::EmotePicker,
     emote_picker::EmotePickerPreferences,
     global_search::{
-        refresh_if_stale, show_global_search_window, GlobalSearchOutput, GlobalSearchState,
+        refresh_if_stale, show_global_search_bar, GlobalSearchOutput, GlobalSearchState,
     },
     hype_train_banner::{show_hype_train_banner, show_raid_banner},
     shared_chat_banner::show_shared_chat_banner,
@@ -63,7 +65,7 @@ use crate::widgets::{
     login_dialog::{LoginAction, LoginDialog},
     message_list::{MessageList, MessagePreviewActions, MessagePreviewContext},
     message_search::{
-        should_use_search_window, show_message_search_inline, show_message_search_window,
+        show_message_search_bar,
         MessageSearchState,
     },
     plugin_ui::{
@@ -1109,9 +1111,9 @@ impl ToolbarMeasurements {
                 .max(ui.spacing().interact_size.x)
         };
         Self {
-            logo: width("crust", egui::FontId::proportional(15.0 * t::font_scale())),
+            logo: width("Crust", egui::FontId::proportional(16.0 * t::font_scale())) + 20.0 * t::font_scale() + 8.0,
             connection: width(connection, t::topbar_font()),
-            join_label: width("Join", t::topbar_font()),
+            join_label: width("Join channel", t::topbar_font()),
             account,
             overflow: button_width("⋯", t::topbar_font()),
             moderation: button_width("Mod", t::tiny()),
@@ -1367,10 +1369,15 @@ impl ChannelQuickSwitch {
     fn search_id() -> egui::Id {
         egui::Id::new("channel_quick_switch_search")
     }
+
+    fn row_id(entry: &QuickSwitchEntry) -> egui::Id {
+        Self::search_id().with(entry)
+    }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Hash)]
 enum QuickSwitchEntry {
+    Detached(u64),
     Channel(ChannelId),
     WhisperThread { login: String },
 }
@@ -1426,6 +1433,7 @@ pub struct CrustApp {
     /// Slash command usage frequency for autocomplete ranking.
     slash_usage_counts: HashMap<String, u32>,
     /// Controls whether the left channel sidebar is visible (Sidebar mode only).
+    last_titled_channel: Option<ChannelId>,
     sidebar_visible: bool,
     /// Where channel tabs are rendered: left sidebar or top strip.
     channel_layout: ChannelLayout,
@@ -1795,7 +1803,10 @@ pub(crate) fn apply_theme_visuals(ctx: &egui::Context) {
     vis.override_text_color = Some(t::text_primary());
     vis.panel_fill = t::bg_base();
     vis.window_fill = t::bg_dialog();
-    vis.extreme_bg_color = t::bg_raised(); // TextEdit / ComboBox fill
+    vis.hyperlink_color = t::link();
+    vis.warn_fg_color = t::yellow();
+    vis.error_fg_color = t::red();
+    vis.extreme_bg_color = t::bg_base(); // TextEdit / ComboBox fill
 
     vis.widgets.inactive.weak_bg_fill = t::bg_surface();
     vis.widgets.inactive.bg_fill = t::bg_surface();
@@ -1840,7 +1851,7 @@ pub(crate) fn apply_theme_visuals(ctx: &egui::Context) {
     style.spacing.item_spacing = t::ITEM_SPACING;
     style.spacing.button_padding = egui::vec2(10.0, 5.0);
     style.spacing.window_margin = Margin::same(10);
-    style.interaction.tooltip_delay = 0.0;
+    style.interaction.tooltip_delay = 0.25;
     style.interaction.tooltip_grace_time = 0.5;
     ctx.set_style(style);
 }
@@ -2064,6 +2075,7 @@ impl CrustApp {
             link_preview_order: VecDeque::new(),
             message_history: Vec::new(),
             slash_usage_counts: HashMap::new(),
+            last_titled_channel: None,
             sidebar_visible: true,
             channel_layout: ChannelLayout::default(),
             tab_style: TabVisualStyle::default(),
@@ -2906,6 +2918,9 @@ exit 1
                             .font(t::small())
                             .strong(),
                     );
+                    if let Some(account) = self.state.auth.username.as_deref() {
+                        ui.label(RichText::new(format!("as {account}")).font(t::small()).color(t::text_secondary()));
+                    }
                 });
                 ui.label(
                     RichText::new(
@@ -4086,13 +4101,15 @@ exit 1
                 .as_ref()
                 .is_some_and(|id| !id.is_empty());
         let ready = signed_in && self.pending_auth.is_none();
+        let destination = ui.add(egui::Label::new(RichText::new(format!("To @{partner_login}  ·  {}",
+            self.state.auth.username.as_deref().unwrap_or("Signed out"))).font(t::small()).color(t::text_secondary())).truncate());
         let editor = ui.add_enabled(
             ready,
             egui::TextEdit::singleline(&mut composer.text)
                 .id(self.whisper_composer_id(partner_login))
                 .desired_width(ui.available_width())
                 .hint_text(format!("Whisper to @{partner_login}")),
-        );
+        ).labelled_by(destination.id);
         if self.focus_whisper_composer.as_deref() == Some(partner_login) && ready {
             self.focus_whisper_composer = None;
             editor.request_focus();
@@ -4389,8 +4406,8 @@ exit 1
         let has_failure = self.whisper_composers
             .get(current_thread)
             .is_some_and(|composer| !composer.failed.is_empty());
-        let composer_height = row_height * 2.0
-            + ui.spacing().item_spacing.y
+        let composer_height = row_height * 2.0 + ui.fonts(|fonts| fonts.row_height(&t::small()))
+            + ui.spacing().item_spacing.y * 2.0
             + if has_failure {
                 row_height + ui.spacing().item_spacing.y
             } else {
@@ -4923,6 +4940,7 @@ exit 1
                     }
                 }
             }
+            AppEvent::IrcIdentityChanged { .. } => {}
             AppEvent::IrcTopicChanged { channel, topic } => {
                 if let Some(ch) = self.state.channels.get_mut(&channel) {
                     ch.topic = Some(topic);
@@ -6857,7 +6875,14 @@ exit 1
 
     fn submit_composer_input(&mut self, channel: &ChannelId, draft: String,
         reply: Option<ReplyInfo>, target: crust_core::ComposerTarget) -> bool {
-        let text = draft.trim();
+        // A draft can span lines. Each submission is one chat message.
+        let one_line;
+        let text = if draft.contains(['\r', '\n']) {
+            one_line = draft.lines().map(|line| line.replace('\r', " ")).collect::<Vec<_>>().join(" ");
+            one_line.trim()
+        } else {
+            draft.trim()
+        };
         let can_moderate = self.state.channels.get(channel).is_some_and(|ch| ch.is_mod)
             || self.state.auth.username.as_deref().is_some_and(|login| {
                 login.eq_ignore_ascii_case(channel.display_name())
@@ -6882,7 +6907,10 @@ exit 1
                     self.state.auth.username.as_deref(),
                     &live_channels,
                 );
-                if self.state.auth.logged_in {
+                let irc_command = channel.is_irc() && matches!(parsed.as_ref(),
+                    None | Some(AppCommand::SendMessage { .. } | AppCommand::JoinIrcChannel { .. }
+                        | AppCommand::SetIrcNick { .. } | AppCommand::LeaveChannel { .. }));
+                if self.state.auth.logged_in || irc_command {
                     parsed.unwrap_or_else(|| AppCommand::SendMessage {
                         channel: channel.clone(),
                         text: outgoing.to_owned(),
@@ -7058,13 +7086,6 @@ exit 1
         accepted |= self.apply_message_preview_actions(output.message_actions);
         if accepted {
             self.global_search.close();
-            if let Some(ctx) = self.egui_ctx.as_ref() {
-                // An owned native window can cover its owner even after focus moves there.
-                let search = egui::ViewportId::from_hash_of("global_search");
-                if ctx.input(|input| input.raw.viewports.contains_key(&search)) {
-                    ctx.send_viewport_cmd_to(search, egui::ViewportCommand::Close);
-                }
-            }
         }
     }
 
@@ -7150,6 +7171,412 @@ exit 1
             (text_width + 2.0 * topbar_button_padding().x)
                 .max(ui.spacing().interact_size.x).max(68.0)
         }
+    }
+
+    fn show_compact_toolbar(
+        &mut self,
+        ctx: &Context,
+        responsive: ResponsiveLayout,
+        moderation_channel_toolbar: Option<ChannelId>,
+        whisper_unread_total: u32,
+    ) {
+        let moderation_available = moderation_channel_toolbar.is_some();
+        TopBottomPanel::top("status_bar")
+            .exact_height(responsive.status_bar_height)
+            .frame(
+                Frame::new()
+                    .fill(t::bg_surface())
+                    .inner_margin(Margin {
+                        left: 10,
+                        right: 10,
+                        top: 4,
+                        bottom: 1,
+                    })
+                    .stroke(egui::Stroke::new(1.0_f32, t::border_subtle())),
+            )
+            .show(ctx, |ui| {
+                let bar_width = ui.available_width();
+                let (dot_color, conn_label) = if self.pending_auth.is_some() {
+                    (t::yellow(), "Signing in...")
+                } else {
+                    connection_indicator(&self.state.connection, self.state.auth.logged_in)
+                };
+                let measured = ToolbarMeasurements::new(ui, conn_label, self.topbar_account_width(ui));
+                let visibility = toolbar_visibility(
+                    bar_width, self.irc_beta_enabled, moderation_available, &measured,
+                );
+                let compact_account = visibility.compact_account;
+                let row_size = ui.available_size_before_wrap();
+                ui.allocate_ui_with_layout(
+                    row_size,
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing = if visibility.compact_controls {
+                            egui::vec2(4.0, 0.0)
+                        } else {
+                            egui::vec2(8.0, 0.0)
+                        };
+                        // Scale button padding so ⋯ menu + wrapped menu items
+                        // don't get overlapped by neighbours at large topbar fonts.
+                        ui.spacing_mut().button_padding = topbar_button_padding();
+                        ui.spacing_mut().interact_size.y = t::bar_h();
+
+                        if visibility.show_logo {
+                            chrome::brand_mark(ui, 20.0 * t::font_scale());
+                            let logo_font = egui::FontId::proportional(16.0 * t::font_scale());
+                            ui.label(
+                                RichText::new("Crust").font(logo_font).strong().color(t::text_primary()),
+                            );
+                        }
+
+                        chrome::toolbar_group_frame().show(ui, |ui| {
+                            ui.with_layout(
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.spacing_mut().item_spacing = egui::vec2(6.0, 0.0);
+                                    let dot_r = 4.0_f32;
+                                    let (dot_rect, _) = ui.allocate_exact_size(
+                                        egui::vec2(dot_r * 2.0 + 2.0, dot_r * 2.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter()
+                                        .circle_filled(dot_rect.center(), dot_r, dot_color);
+                                    if visibility.show_connection_label {
+                                        ui.label(
+                                            RichText::new(conn_label)
+                                                .font(t::topbar_font())
+                                                .color(t::text_secondary()),
+                                        );
+                                    }
+                                    if visibility.show_join_button {
+                                        let join = if visibility.show_join_text {
+                                            ui.button(RichText::new("+  Join channel").font(t::topbar_font()))
+                                                .on_hover_text("Join a channel")
+                                        } else {
+                                            chrome::icon_button(ui, ChromeIcon::Join, "Join a channel",
+                                                IconButtonState { compact: visibility.compact_controls, ..Default::default() })
+                                        };
+                                        if join.clicked() { self.join_dialog.toggle(); }
+                                    }
+                                },
+                            );
+                        });
+
+                        if visibility.show_sidebar_actions {
+                            chrome::toolbar_group_frame().show(ui, |ui| {
+                                ui.with_layout(
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
+                                        let _ = self.show_channel_layout_controls(ui, responsive.force_top_tabs,
+                                            visibility.compact_controls);
+                                    },
+                                );
+                            });
+                        }
+
+                        // Right-side items
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing = if visibility.compact_controls {
+                                egui::vec2(3.0, 0.0)
+                            } else {
+                                t::TOOLBAR_SPACING
+                            };
+
+                            self.show_topbar_account_button(
+                                ui,
+                                compact_account,
+                                visibility.ultra_compact_account,
+                                measured.account,
+                            );
+                            if !visibility.compact_controls
+                                || visibility.show_overflow_menu
+                            {
+                                let (rect, _) = ui.allocate_exact_size(
+                                    egui::vec2(TOOLBAR_SEPARATOR_W, t::bar_h() * 0.7),
+                                    egui::Sense::hover(),
+                                );
+                                ui.painter().vline(rect.center().x, rect.y_range(),
+                                    egui::Stroke::new(1.0_f32, t::border_subtle()));
+                            }
+
+                            if visibility.show_overflow_menu {
+                                ui.menu_button(RichText::new("⋯").font(t::topbar_font()), |ui| {
+                                    if ui.button(RichText::new("Chat windows").font(t::topbar_font())).clicked() {
+                                        self.detached_chats.manager_open = true;
+                                        ui.close_menu();
+                                    }
+                                    if visibility.show_join_in_overflow
+                                        && ui
+                                            .button(
+                                                RichText::new("Join channel")
+                                                    .font(t::topbar_font()),
+                                            )
+                                            .clicked()
+                                    {
+                                        self.join_dialog.toggle();
+                                        ui.close_menu();
+                                    }
+
+                                    if ui
+                                        .button(
+                                            RichText::new("Quick switch channel (Ctrl+K)")
+                                                .font(t::topbar_font()),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.open_channel_quick_switch();
+                                        ui.close_menu();
+                                    }
+
+                                    if ui
+                                        .button(RichText::new("Settings").font(t::topbar_font()))
+                                        .clicked()
+                                    {
+                                        self.settings_open = true;
+                                        ui.close_menu();
+                                    }
+
+                                    if visibility.show_mod_in_overflow
+                                        && moderation_available
+                                        && ui
+                                            .button(
+                                                RichText::new("Moderation tools")
+                                                    .font(t::topbar_font()),
+                                            )
+                                            .clicked()
+                                    {
+                                        self.mod_tools_open = true;
+                                        if let Some(channel) = moderation_channel_toolbar.clone() {
+                                            self.send_cmd(AppCommand::FetchUnbanRequests {
+                                                channel,
+                                            });
+                                        }
+                                        ui.close_menu();
+                                    }
+
+                                    ui.separator();
+
+                                    let layout_controls = ChannelLayoutControls::new(self.channel_layout,
+                                        self.sidebar_visible, responsive.force_top_tabs);
+                                    if ui
+                                        .add_enabled(layout_controls.sidebar_enabled,
+                                            egui::Button::new(RichText::new(layout_controls.sidebar_label)
+                                                .font(t::topbar_font()))
+                                                .selected(layout_controls.sidebar_selected))
+                                        .clicked()
+                                    {
+                                        self.activate_sidebar_control();
+                                        ui.close_menu();
+                                    }
+
+                                    if ui
+                                        .add(egui::Button::new(RichText::new("Use top tabs")
+                                            .font(t::topbar_font())).selected(layout_controls.tabs_selected))
+                                        .clicked()
+                                    {
+                                        self.set_channel_layout(ChannelLayout::TopTabs);
+                                        ui.close_menu();
+                                    }
+
+                                    ui.separator();
+
+                                    if visibility.show_perf_in_overflow
+                                        && ui
+                                            .button(
+                                                RichText::new("Performance")
+                                                    .font(t::topbar_font()),
+                                            )
+                                            .clicked()
+                                    {
+                                        self.perf.visible = !self.perf.visible;
+                                        ui.close_menu();
+                                    }
+
+                                    if visibility.show_stats_in_overflow
+                                        && ui
+                                            .button(
+                                                RichText::new("Analytics").font(t::topbar_font()),
+                                            )
+                                            .clicked()
+                                    {
+                                        self.toggle_analytics_visible();
+                                        ui.close_menu();
+                                    }
+
+                                    if visibility.show_whispers_in_overflow {
+                                        let whispers_label = if whisper_unread_total > 0 {
+                                            format!("Whispers ({whisper_unread_total})")
+                                        } else {
+                                            "Whispers".to_owned()
+                                        };
+                                        if ui
+                                            .button(
+                                                RichText::new(whispers_label)
+                                                    .font(t::topbar_font()),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.whispers_visible = !self.whispers_visible;
+                                            if self.whispers_visible {
+                                                if let Some(active) = self
+                                                    .active_whisper_login
+                                                    .clone()
+                                                    .or_else(|| self.whisper_order.first().cloned())
+                                                {
+                                                    self.active_whisper_login =
+                                                        Some(active.clone());
+                                                    self.mark_whisper_thread_read(&active);
+                                                }
+                                            }
+                                            ui.close_menu();
+                                        }
+                                    }
+
+                                    if visibility.show_irc_in_overflow
+                                        && ui
+                                            .button(
+                                                RichText::new("IRC status").font(t::topbar_font()),
+                                            )
+                                            .clicked()
+                                    {
+                                        self.toggle_irc_status_visible();
+                                        ui.close_menu();
+                                    }
+                                });
+                            }
+
+                            chrome::toolbar_group_frame().show(ui, |ui| {
+                                ui.set_width(measured.action_content_width(&visibility));
+                                ui.with_layout(
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
+                                        if visibility.show_mod_button {
+                                            let mod_button = ui.add_enabled(
+                                                moderation_available,
+                                                egui::Button::new(
+                                                    RichText::new("Mod").font(t::tiny()),
+                                                ),
+                                            );
+                                            if mod_button.clicked() {
+                                                self.mod_tools_open = !self.mod_tools_open;
+                                                if self.mod_tools_open {
+                                                    if let Some(channel) =
+                                                        moderation_channel_toolbar.clone()
+                                                    {
+                                                        self.send_cmd(
+                                                            AppCommand::FetchUnbanRequests {
+                                                                channel,
+                                                            },
+                                                        );
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if chrome::icon_button(
+                                            ui,
+                                            ChromeIcon::Settings,
+                                            "Open application settings",
+                                            IconButtonState {
+                                                compact: visibility.compact_controls,
+                                                ..Default::default()
+                                            },
+                                        )
+                                        .clicked()
+                                        {
+                                            self.settings_open = true;
+                                        }
+                                        if visibility.show_perf_toggle
+                                            && chrome::icon_button(
+                                                ui,
+                                                ChromeIcon::Perf,
+                                                "Toggle performance overlay",
+                                                IconButtonState {
+                                                    selected: self.perf.visible,
+                                                    toggle_state: Some(self.perf.visible),
+                                                    compact: visibility.compact_controls,
+                                                    ..Default::default()
+                                                },
+                                            )
+                                            .clicked()
+                                        {
+                                            self.perf.visible = !self.perf.visible;
+                                        }
+                                        if visibility.show_stats_toggle
+                                            && chrome::icon_button(
+                                                ui,
+                                                ChromeIcon::Analytics,
+                                                "Toggle chatter analytics",
+                                                IconButtonState {
+                                                    selected: self.analytics_visible,
+                                                    toggle_state: Some(self.analytics_visible),
+                                                    compact: visibility.compact_controls,
+                                                    ..Default::default()
+                                                },
+                                            )
+                                            .clicked()
+                                        {
+                                            self.toggle_analytics_visible();
+                                        }
+                                        if visibility.show_whispers_toggle {
+                                            let tooltip = if whisper_unread_total > 0 {
+                                                format!(
+                                                    "Open whispers ({whisper_unread_total} unread)"
+                                                )
+                                            } else {
+                                                "Open whispers".to_owned()
+                                            };
+                                            if chrome::icon_button(
+                                                ui,
+                                                ChromeIcon::Whisper,
+                                                &tooltip,
+                                                IconButtonState {
+                                                    selected: self.whispers_visible,
+                                                    toggle_state: Some(self.whispers_visible),
+                                                    compact: visibility.compact_controls,
+                                                    ..Default::default()
+                                                },
+                                            )
+                                            .clicked()
+                                            {
+                                                self.whispers_visible = !self.whispers_visible;
+                                                if self.whispers_visible {
+                                                    if let Some(active) =
+                                                        self.active_whisper_login.clone().or_else(
+                                                            || self.whisper_order.first().cloned(),
+                                                        )
+                                                    {
+                                                        self.active_whisper_login =
+                                                            Some(active.clone());
+                                                        self.mark_whisper_thread_read(&active);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if visibility.show_irc_toggle
+                                            && chrome::icon_button(
+                                                ui,
+                                                ChromeIcon::Irc,
+                                                "Toggle IRC status window",
+                                                IconButtonState {
+                                                    selected: self.irc_status_visible,
+                                                    toggle_state: Some(self.irc_status_visible),
+                                                    compact: visibility.compact_controls,
+                                                    ..Default::default()
+                                                },
+                                            )
+                                            .clicked()
+                                        {
+                                            self.toggle_irc_status_visible();
+                                        }
+                                    },
+                                );
+                            });
+                        });
+                    },
+                );
+            });
     }
 
     fn show_topbar_account_button(
@@ -7468,6 +7895,7 @@ exit 1
         if toggle_global_pressed {
             if self.global_search.open {
                 self.global_search.close();
+                self.focus_chat_composer(ctx);
             } else {
                 self.global_search.request_open();
             }
@@ -7496,6 +7924,7 @@ exit 1
                 && ctx.input_mut(|i| consume_exact_key(i, egui::Modifiers::NONE, egui::Key::Escape))
             {
                 search.close();
+                self.focus_chat_composer(ctx);
             }
         }
     }
@@ -7564,7 +7993,7 @@ exit 1
             } else if channel.is_kick() {
                 Some("Kick channel".to_owned())
             } else if channel.is_irc() {
-                Some("IRC target".to_owned())
+                channel.irc_target().map(|target| format!("IRC · {}", target.host))
             } else {
                 Some("Twitch channel".to_owned())
             };
@@ -7576,6 +8005,20 @@ exit 1
                 unread_count,
                 unread_mentions,
             });
+        }
+
+        for window in &self.detached_chats.open {
+            let channel = &window.pane.channel;
+            let detail = window.switch_label();
+            if channel_matches_query(channel, &query) || detail.to_lowercase().contains(&query) {
+                out.push(QuickSwitchCandidate {
+                    entry: QuickSwitchEntry::Detached(window.pane.id),
+                    label: channel.display_name().to_owned(),
+                    subtitle: Some(detail.to_owned()),
+                    unread_count: 0,
+                    unread_mentions: 0,
+                });
+            }
         }
 
         for login in &self.whisper_order {
@@ -7611,8 +8054,13 @@ exit 1
         out
     }
 
-    fn activate_quick_switch_entry(&mut self, entry: QuickSwitchEntry) {
+    fn activate_quick_switch_entry(&mut self, entry: QuickSwitchEntry, ctx: &Context) {
         match entry {
+            QuickSwitchEntry::Detached(id) => {
+                if let Some(window) = self.detached_chats.open.iter().find(|window| window.pane.id == id) {
+                    window.raise(ctx);
+                }
+            }
             QuickSwitchEntry::Channel(channel) => self.activate_channel(channel),
             QuickSwitchEntry::WhisperThread { login } => self.activate_whisper_thread(&login),
         }
@@ -7638,7 +8086,27 @@ exit 1
                 || (memory.focused().is_none()
                     && memory.had_focus_last_frame(ChannelQuickSwitch::search_id()))
         });
-        if ctx.is_context_menu_open() || !owns_keys {
+        if ctx.is_context_menu_open() {
+            return false;
+        }
+        if !owns_keys {
+            if !ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+                return false;
+            }
+            let in_switcher = if let Some(focused) = ctx.memory(|memory| memory.focused()) {
+                ctx.read_response(focused).is_some_and(|response|
+                    response.layer_id.id == egui::Id::new("channel_quick_switch_window"))
+            } else {
+                // egui can release the button's focus before the app receives Escape.
+                let candidates = self.quick_switch_candidates();
+                ctx.memory(|memory| candidates.iter().any(|row|
+                    memory.had_focus_last_frame(ChannelQuickSwitch::row_id(&row.entry))))
+            };
+            if in_switcher && ctx.input_mut(|input| consume_exact_key(input, egui::Modifiers::NONE, egui::Key::Escape)) {
+                self.close_channel_quick_switch();
+                self.focus_chat_composer(ctx);
+                return true;
+            }
             return false;
         }
 
@@ -7657,6 +8125,9 @@ exit 1
             return true;
         }
 
+        if !up && !down && !submit {
+            return true;
+        }
         let candidates = self.quick_switch_candidates();
         if candidates.is_empty() {
             if submit {
@@ -7680,7 +8151,7 @@ exit 1
         self.quick_switch.scroll_to_selected |= up || down;
         if submit {
             let target = candidates[self.quick_switch.selected].entry.clone();
-            self.activate_quick_switch_entry(target);
+            self.activate_quick_switch_entry(target, ctx);
             self.close_channel_quick_switch();
         }
 
@@ -7707,18 +8178,12 @@ exit 1
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.set_width(content_width);
-                ui.add(egui::Label::new(
-                    RichText::new("Find and switch channels or whisper threads")
-                        .font(t::small())
-                        .color(t::text_secondary()),
-                ).wrap());
-
                 let input_resp = ui.add(
                     egui::TextEdit::singleline(&mut self.quick_switch.query)
                         .id(ChannelQuickSwitch::search_id())
                         .desired_width(f32::INFINITY)
                         .hint_text(
-                            "Type channel/login (supports twitch:, kick:, irc://, whisper:)",
+                            "Channel, window or whisper recipient",
                         ),
                 );
                 if self.quick_switch.focus_query {
@@ -7733,7 +8198,7 @@ exit 1
 
                 ui.add_space(6.0);
                 ui.add(egui::Label::new(
-                    RichText::new("Ctrl+K opens this palette, ↑/↓ navigates, Enter switches")
+                    RichText::new("Arrow keys to choose   ·   Enter to open   ·   Esc to close")
                         .font(t::tiny())
                         .color(t::text_muted()),
                 ).wrap());
@@ -7742,7 +8207,7 @@ exit 1
                 let candidates = self.quick_switch_candidates();
                 if candidates.is_empty() {
                     ui.label(
-                        RichText::new("No channels match this query")
+                        RichText::new("No matching channels, windows or whispers")
                             .font(t::small())
                             .color(t::text_muted()),
                     );
@@ -7752,24 +8217,28 @@ exit 1
                 self.quick_switch.selected = self.quick_switch.selected.min(candidates.len() - 1);
                 let visible_rows = candidates.len().min(QUICK_SWITCH_MAX_ROWS);
                 let scroll_to_selected = self.quick_switch.scroll_to_selected;
-                let max_height = (available.height() - 160.0).max(40.0);
-
-                egui::ScrollArea::vertical()
+                let row_height = (ui.text_style_height(&egui::TextStyle::Body) + 6.0).max(24.0);
+                let stride = row_height + ui.spacing().item_spacing.y;
+                let height = (visible_rows as f32 * stride).min((available.height() - 160.0).max(40.0));
+                let mut scroll = egui::ScrollArea::vertical()
                     .id_salt("channel_quick_switch_results")
-                    .max_height((visible_rows as f32 * 28.0 + 8.0).min(max_height))
-                    .show(ui, |ui| {
-                        for (idx, candidate) in candidates.iter().enumerate() {
+                    .max_height(height);
+                if scroll_to_selected {
+                    let center = self.quick_switch.selected as f32 * stride + row_height * 0.5;
+                    scroll = scroll.vertical_scroll_offset((center - height * 0.5).max(0.0));
+                }
+                scroll.show_rows(ui, row_height, candidates.len(), |ui, rows| {
+                        for idx in rows {
+                            let candidate = &candidates[idx];
                             let is_selected = idx == self.quick_switch.selected;
                             let unread_count = candidate.unread_count;
                             let unread_mentions = candidate.unread_mentions;
 
-                            let (row_rect, row_resp) = ui.allocate_exact_size(
-                                egui::vec2(ui.available_width(), 24.0),
-                                egui::Sense::click(),
-                            );
-                            if is_selected && scroll_to_selected {
-                                row_resp.scroll_to_me(Some(egui::Align::Center));
-                            }
+                            let (_, row_rect) = ui.allocate_space(egui::vec2(ui.available_width(), row_height));
+                            let row_id = ChannelQuickSwitch::row_id(&candidate.entry);
+                            let row_resp = ui.interact(row_rect, row_id, egui::Sense::click());
+                            row_resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button,
+                                ui.is_enabled(), is_selected, &candidate.label));
                             let row_fill = if is_selected {
                                 t::tab_selected_bg()
                             } else if row_resp.hovered() {
@@ -7781,51 +8250,31 @@ exit 1
                                 row_rect,
                                 t::RADIUS_SM,
                                 row_fill,
-                                egui::Stroke::new(1.0_f32, t::border_subtle()),
+                                if row_resp.has_focus() {
+                                    egui::Stroke::new(2.0_f32, t::accent())
+                                } else {
+                                    egui::Stroke::new(1.0_f32, t::border_subtle())
+                                },
                                 egui::StrokeKind::Middle,
                             );
 
-                            let mut row_ui = ui.new_child(
-                                egui::UiBuilder::new()
-                                    .max_rect(row_rect.shrink2(egui::vec2(8.0, 3.0)))
-                                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                            );
-                            row_ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if unread_mentions > 0 {
-                                        channel_tab_badge(
-                                            ui,
-                                            compact_badge_count(unread_mentions),
-                                            t::text_primary(),
-                                            t::mention_pill_bg(),
-                                        );
-                                    } else if unread_count > 0 {
-                                        channel_tab_badge(
-                                            ui,
-                                            compact_badge_count(unread_count),
-                                            t::text_secondary(),
-                                            t::bg_raised(),
-                                        );
-                                    }
-                                    let label_width = ui.available_width();
-                                    ui.allocate_ui_with_layout(
-                                        egui::vec2(label_width, row_rect.height()),
-                                        egui::Layout::left_to_right(egui::Align::Center),
-                                        |ui| {
-                                            ui.add_sized(
-                                                [label_width, row_rect.height()],
-                                                egui::Label::new(
-                                                    RichText::new(&candidate.label)
-                                                        .font(t::small())
-                                                        .color(if is_selected { t::text_primary() } else { t::text_secondary() })
-                                                        .strong(),
-                                                ).truncate(),
-                                            );
-                                        },
-                                    );
-                                },
-                            );
+                            let row_content = row_rect.shrink2(egui::vec2(8.0, 0.0));
+                            let mut content = row_content;
+                            if unread_mentions > 0 || unread_count > 0 {
+                                let count = if unread_mentions > 0 { unread_mentions } else { unread_count };
+                                content.max.x = paint_row_count(ui, content, &compact_badge_count(count),
+                                    t::tiny(), unread_mentions > 0, t::text_secondary());
+                            }
+                            if let Some(detail) = candidate.subtitle.as_deref().filter(|_| row_content.width() > 180.0) {
+                                let detail_left = row_content.right() - (row_content.width() * 0.45).min(170.0);
+                                let detail_rect = egui::Rect::from_min_max(
+                                    egui::pos2(detail_left, content.top()), content.max,
+                                );
+                                paint_row_text(ui, detail_rect, detail, t::tiny(), t::text_muted());
+                                content.max.x = detail_left - 8.0;
+                            }
+                            paint_row_text(ui, content, &candidate.label, t::small(),
+                                if is_selected { t::text_primary() } else { t::text_secondary() });
                             if let Some(subtitle) = candidate.subtitle.as_deref() {
                                 row_resp.clone().on_hover_text(format!("{}\n{subtitle}", candidate.label));
                             }
@@ -7848,7 +8297,7 @@ exit 1
         }
 
         if let Some(entry) = activate {
-            self.activate_quick_switch_entry(entry);
+            self.activate_quick_switch_entry(entry, ctx);
             self.close_channel_quick_switch();
         }
     }
@@ -9066,6 +9515,14 @@ impl CrustApp {
 
         // Panel margins and antialiased borders must not expose the desktop.
         paint_main_background(ctx);
+        if self.last_titled_channel != self.state.active_channel {
+            self.last_titled_channel.clone_from(&self.state.active_channel);
+            let title = self.last_titled_channel.as_ref().map_or_else(|| "Crust".to_owned(), |ch| {
+                let name = if ch.is_mentions() { "Mentions" } else if ch.is_live_feed() { "Live" } else { ch.display_name() };
+                format!("{name} · Crust")
+            });
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        }
 
         // Startup status stays visible while chat and settings remain usable.
         if self.loading_screen.is_active() {
@@ -9321,6 +9778,7 @@ impl CrustApp {
         // once the user dismisses or deletes them all.
         self.crash_viewer.show(ctx);
 
+        let join_was_open = self.join_dialog.open;
         if let Some(ch) = self
             .join_dialog
             .show(ctx, self.kick_beta_enabled, self.irc_beta_enabled)
@@ -9328,6 +9786,8 @@ impl CrustApp {
             self.cancel_pending_layout_restore();
             self.send_cmd(AppCommand::JoinChannel { channel: ch });
         }
+        if join_was_open && !self.join_dialog.open { self.focus_chat_composer(ctx); }
+        let accounts_were_open = self.login_dialog.open;
         // For the login dialog, prefer 7TV animated avatar if available.
         let login_avatar_url: Option<&str> = self
             .state
@@ -9358,6 +9818,7 @@ impl CrustApp {
                 }
             }
         }
+        if accounts_were_open && !self.login_dialog.open { self.focus_chat_composer(ctx); }
 
         let plugin_ui_snapshot = plugin_host()
             .map(|host| {
@@ -9841,418 +10302,15 @@ impl CrustApp {
             self.channel_layout
         };
         let moderation_channel_toolbar = self.active_moderation_channel();
-        let moderation_available = moderation_channel_toolbar.is_some();
         let whisper_unread_total = self.whisper_unread_total();
 
-        TopBottomPanel::top("status_bar")
-            .exact_height(responsive.status_bar_height)
-            .frame(
-                Frame::new()
-                    .fill(t::bg_surface())
-                    .inner_margin(Margin {
-                        left: 10,
-                        right: 10,
-                        top: 4,
-                        bottom: 1,
-                    })
-                    .stroke(egui::Stroke::new(1.0_f32, t::border_subtle())),
-            )
-            .show(ctx, |ui| {
-                let bar_width = ui.available_width();
-                let (dot_color, conn_label) = if self.pending_auth.is_some() {
-                    (t::yellow(), "Signing in...")
-                } else {
-                    connection_indicator(&self.state.connection, self.state.auth.logged_in)
-                };
-                let measured = ToolbarMeasurements::new(ui, conn_label, self.topbar_account_width(ui));
-                let visibility = toolbar_visibility(
-                    bar_width, self.irc_beta_enabled, moderation_available, &measured,
-                );
-                let compact_account = visibility.compact_account;
-                let row_size = ui.available_size_before_wrap();
-                ui.allocate_ui_with_layout(
-                    row_size,
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        ui.spacing_mut().item_spacing = if visibility.compact_controls {
-                            egui::vec2(4.0, 0.0)
-                        } else {
-                            egui::vec2(8.0, 0.0)
-                        };
-                        // Scale button padding so ⋯ menu + wrapped menu items
-                        // don't get overlapped by neighbours at large topbar fonts.
-                        ui.spacing_mut().button_padding = topbar_button_padding();
-                        ui.spacing_mut().interact_size.y = t::bar_h();
-
-                        if visibility.show_logo {
-                            let logo_font = egui::FontId::proportional(15.0 * t::font_scale());
-                            ui.label(
-                                RichText::new("crust")
-                                    .font(logo_font)
-                                    .strong()
-                                    .color(t::accent()),
-                            );
-                        }
-
-                        chrome::toolbar_group_frame().show(ui, |ui| {
-                            ui.with_layout(
-                                egui::Layout::left_to_right(egui::Align::Center),
-                                |ui| {
-                                    ui.spacing_mut().item_spacing = egui::vec2(6.0, 0.0);
-                                    let dot_r = 4.0_f32;
-                                    let (dot_rect, _) = ui.allocate_exact_size(
-                                        egui::vec2(dot_r * 2.0 + 2.0, dot_r * 2.0),
-                                        egui::Sense::hover(),
-                                    );
-                                    ui.painter()
-                                        .circle_filled(dot_rect.center(), dot_r, dot_color);
-                                    if visibility.show_connection_label {
-                                        ui.label(
-                                            RichText::new(conn_label)
-                                                .font(t::topbar_font())
-                                                .color(t::text_secondary()),
-                                        );
-                                    }
-                                    if visibility.show_join_button
-                                        && chrome::icon_button(
-                                            ui,
-                                            ChromeIcon::Join,
-                                            "Join a channel",
-                                            IconButtonState {
-                                                compact: visibility.compact_controls,
-                                                ..Default::default()
-                                            },
-                                        )
-                                        .clicked()
-                                    {
-                                        self.join_dialog.toggle();
-                                    }
-                                    if visibility.show_join_button && visibility.show_join_text {
-                                        ui.label(
-                                            RichText::new("Join")
-                                                .font(t::topbar_font())
-                                                .color(t::text_secondary()),
-                                        );
-                                    }
-                                },
-                            );
-                        });
-
-                        if visibility.show_sidebar_actions {
-                            chrome::toolbar_group_frame().show(ui, |ui| {
-                                ui.with_layout(
-                                    egui::Layout::left_to_right(egui::Align::Center),
-                                    |ui| {
-                                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
-                                        let _ = self.show_channel_layout_controls(ui, responsive.force_top_tabs,
-                                            visibility.compact_controls);
-                                    },
-                                );
-                            });
-                        }
-
-                        // Right-side items
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing = if visibility.compact_controls {
-                                egui::vec2(3.0, 0.0)
-                            } else {
-                                t::TOOLBAR_SPACING
-                            };
-
-                            self.show_topbar_account_button(
-                                ui,
-                                compact_account,
-                                visibility.ultra_compact_account,
-                                measured.account,
-                            );
-                            if !visibility.compact_controls
-                                || visibility.show_overflow_menu
-                            {
-                                let (rect, _) = ui.allocate_exact_size(
-                                    egui::vec2(TOOLBAR_SEPARATOR_W, t::bar_h() * 0.7),
-                                    egui::Sense::hover(),
-                                );
-                                ui.painter().vline(rect.center().x, rect.y_range(),
-                                    egui::Stroke::new(1.0_f32, t::border_subtle()));
-                            }
-
-                            if visibility.show_overflow_menu {
-                                ui.menu_button(RichText::new("⋯").font(t::topbar_font()), |ui| {
-                                    if ui.button(RichText::new("Chat windows").font(t::topbar_font())).clicked() {
-                                        self.detached_chats.manager_open = true;
-                                        ui.close_menu();
-                                    }
-                                    if visibility.show_join_in_overflow
-                                        && ui
-                                            .button(
-                                                RichText::new("Join channel")
-                                                    .font(t::topbar_font()),
-                                            )
-                                            .clicked()
-                                    {
-                                        self.join_dialog.toggle();
-                                        ui.close_menu();
-                                    }
-
-                                    if ui
-                                        .button(
-                                            RichText::new("Quick switch channel (Ctrl+K)")
-                                                .font(t::topbar_font()),
-                                        )
-                                        .clicked()
-                                    {
-                                        self.open_channel_quick_switch();
-                                        ui.close_menu();
-                                    }
-
-                                    if ui
-                                        .button(RichText::new("Settings").font(t::topbar_font()))
-                                        .clicked()
-                                    {
-                                        self.settings_open = true;
-                                        ui.close_menu();
-                                    }
-
-                                    if visibility.show_mod_in_overflow
-                                        && moderation_available
-                                        && ui
-                                            .button(
-                                                RichText::new("Moderation tools")
-                                                    .font(t::topbar_font()),
-                                            )
-                                            .clicked()
-                                    {
-                                        self.mod_tools_open = true;
-                                        if let Some(channel) = moderation_channel_toolbar.clone() {
-                                            self.send_cmd(AppCommand::FetchUnbanRequests {
-                                                channel,
-                                            });
-                                        }
-                                        ui.close_menu();
-                                    }
-
-                                    ui.separator();
-
-                                    let layout_controls = ChannelLayoutControls::new(self.channel_layout,
-                                        self.sidebar_visible, responsive.force_top_tabs);
-                                    if ui
-                                        .add_enabled(layout_controls.sidebar_enabled,
-                                            egui::Button::new(RichText::new(layout_controls.sidebar_label)
-                                                .font(t::topbar_font()))
-                                                .selected(layout_controls.sidebar_selected))
-                                        .clicked()
-                                    {
-                                        self.activate_sidebar_control();
-                                        ui.close_menu();
-                                    }
-
-                                    if ui
-                                        .add(egui::Button::new(RichText::new("Use top tabs")
-                                            .font(t::topbar_font())).selected(layout_controls.tabs_selected))
-                                        .clicked()
-                                    {
-                                        self.set_channel_layout(ChannelLayout::TopTabs);
-                                        ui.close_menu();
-                                    }
-
-                                    ui.separator();
-
-                                    if visibility.show_perf_in_overflow
-                                        && ui
-                                            .button(
-                                                RichText::new("Performance")
-                                                    .font(t::topbar_font()),
-                                            )
-                                            .clicked()
-                                    {
-                                        self.perf.visible = !self.perf.visible;
-                                        ui.close_menu();
-                                    }
-
-                                    if visibility.show_stats_in_overflow
-                                        && ui
-                                            .button(
-                                                RichText::new("Analytics").font(t::topbar_font()),
-                                            )
-                                            .clicked()
-                                    {
-                                        self.toggle_analytics_visible();
-                                        ui.close_menu();
-                                    }
-
-                                    if visibility.show_whispers_in_overflow {
-                                        let whispers_label = if whisper_unread_total > 0 {
-                                            format!("Whispers ({whisper_unread_total})")
-                                        } else {
-                                            "Whispers".to_owned()
-                                        };
-                                        if ui
-                                            .button(
-                                                RichText::new(whispers_label)
-                                                    .font(t::topbar_font()),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.whispers_visible = !self.whispers_visible;
-                                            if self.whispers_visible {
-                                                if let Some(active) = self
-                                                    .active_whisper_login
-                                                    .clone()
-                                                    .or_else(|| self.whisper_order.first().cloned())
-                                                {
-                                                    self.active_whisper_login =
-                                                        Some(active.clone());
-                                                    self.mark_whisper_thread_read(&active);
-                                                }
-                                            }
-                                            ui.close_menu();
-                                        }
-                                    }
-
-                                    if visibility.show_irc_in_overflow
-                                        && ui
-                                            .button(
-                                                RichText::new("IRC status").font(t::topbar_font()),
-                                            )
-                                            .clicked()
-                                    {
-                                        self.toggle_irc_status_visible();
-                                        ui.close_menu();
-                                    }
-                                });
-                            }
-
-                            chrome::toolbar_group_frame().show(ui, |ui| {
-                                ui.set_width(measured.action_content_width(&visibility));
-                                ui.with_layout(
-                                    egui::Layout::left_to_right(egui::Align::Center),
-                                    |ui| {
-                                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
-                                        if visibility.show_mod_button {
-                                            let mod_button = ui.add_enabled(
-                                                moderation_available,
-                                                egui::Button::new(
-                                                    RichText::new("Mod").font(t::tiny()),
-                                                ),
-                                            );
-                                            if mod_button.clicked() {
-                                                self.mod_tools_open = !self.mod_tools_open;
-                                                if self.mod_tools_open {
-                                                    if let Some(channel) =
-                                                        moderation_channel_toolbar.clone()
-                                                    {
-                                                        self.send_cmd(
-                                                            AppCommand::FetchUnbanRequests {
-                                                                channel,
-                                                            },
-                                                        );
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if chrome::icon_button(
-                                            ui,
-                                            ChromeIcon::Settings,
-                                            "Open application settings",
-                                            IconButtonState {
-                                                compact: visibility.compact_controls,
-                                                ..Default::default()
-                                            },
-                                        )
-                                        .clicked()
-                                        {
-                                            self.settings_open = true;
-                                        }
-                                        if visibility.show_perf_toggle
-                                            && chrome::icon_button(
-                                                ui,
-                                                ChromeIcon::Perf,
-                                                "Toggle performance overlay",
-                                                IconButtonState {
-                                                    selected: self.perf.visible,
-                                                    toggle_state: Some(self.perf.visible),
-                                                    compact: visibility.compact_controls,
-                                                    ..Default::default()
-                                                },
-                                            )
-                                            .clicked()
-                                        {
-                                            self.perf.visible = !self.perf.visible;
-                                        }
-                                        if visibility.show_stats_toggle
-                                            && chrome::icon_button(
-                                                ui,
-                                                ChromeIcon::Analytics,
-                                                "Toggle chatter analytics",
-                                                IconButtonState {
-                                                    selected: self.analytics_visible,
-                                                    toggle_state: Some(self.analytics_visible),
-                                                    compact: visibility.compact_controls,
-                                                    ..Default::default()
-                                                },
-                                            )
-                                            .clicked()
-                                        {
-                                            self.toggle_analytics_visible();
-                                        }
-                                        if visibility.show_whispers_toggle {
-                                            let tooltip = if whisper_unread_total > 0 {
-                                                format!(
-                                                    "Open whispers ({whisper_unread_total} unread)"
-                                                )
-                                            } else {
-                                                "Open whispers".to_owned()
-                                            };
-                                            if chrome::icon_button(
-                                                ui,
-                                                ChromeIcon::Whisper,
-                                                &tooltip,
-                                                IconButtonState {
-                                                    selected: self.whispers_visible,
-                                                    toggle_state: Some(self.whispers_visible),
-                                                    compact: visibility.compact_controls,
-                                                    ..Default::default()
-                                                },
-                                            )
-                                            .clicked()
-                                            {
-                                                self.whispers_visible = !self.whispers_visible;
-                                                if self.whispers_visible {
-                                                    if let Some(active) =
-                                                        self.active_whisper_login.clone().or_else(
-                                                            || self.whisper_order.first().cloned(),
-                                                        )
-                                                    {
-                                                        self.active_whisper_login =
-                                                            Some(active.clone());
-                                                        self.mark_whisper_thread_read(&active);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if visibility.show_irc_toggle
-                                            && chrome::icon_button(
-                                                ui,
-                                                ChromeIcon::Irc,
-                                                "Toggle IRC status window",
-                                                IconButtonState {
-                                                    selected: self.irc_status_visible,
-                                                    toggle_state: Some(self.irc_status_visible),
-                                                    compact: visibility.compact_controls,
-                                                    ..Default::default()
-                                                },
-                                            )
-                                            .clicked()
-                                        {
-                                            self.toggle_irc_status_visible();
-                                        }
-                                    },
-                                );
-                            });
-                        });
-                    },
-                );
-            });
+        if window_width >= 780.0 * t::font_scale()
+            && ctx.screen_rect().height() >= 450.0 * t::font_scale()
+        {
+            self.show_workspace_navigation(ctx, moderation_channel_toolbar, whisper_unread_total);
+        } else {
+            self.show_compact_toolbar(ctx, responsive, moderation_channel_toolbar, whisper_unread_total);
+        }
 
         show_channel_info_bars(
             ctx,
@@ -10295,169 +10353,36 @@ impl CrustApp {
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
-                                    // Pinned "Live" chip at the start of the
-                                    // strip when logged-in. Mirrors the pinned
-                                    // sentinel row in the sidebar layout.
+                                    let selection_id = ui.make_persistent_id("visible_channel_tab");
+                                    let active_changed = ui.data_mut(|data| {
+                                        let previous = data.get_temp_mut_or_default::<Option<ChannelId>>(selection_id);
+                                        if previous == &self.state.active_channel {
+                                            false
+                                        } else {
+                                            previous.clone_from(&self.state.active_channel);
+                                            true
+                                        }
+                                    });
                                     if self.state.auth.logged_in {
-                                        let live_id = crust_core::ChannelId::live_feed();
-                                        let is_active =
-                                            self.state.active_channel.as_ref() == Some(&live_id);
-                                        let (fg, bg) = if is_active {
-                                            (t::text_primary(), t::tab_selected_bg())
-                                        } else {
-                                            (t::text_primary(), t::bg_surface())
-                                        };
-                                        let stroke = if is_active {
-                                            egui::Stroke::new(1.0_f32, t::border_accent())
-                                        } else {
-                                            egui::Stroke::new(1.0_f32, t::border_subtle())
-                                        };
-                                        let count = self.state.live_channels.len();
-                                        let tab_frame = egui::Frame::new()
-                                            .fill(bg)
-                                            .stroke(stroke)
-                                            .corner_radius(t::RADIUS_SM)
-                                            .inner_margin(egui::Margin::symmetric(
-                                                tab_metrics.chip_pad_x,
-                                                tab_metrics.chip_pad_y,
-                                            ))
-                                            .show(ui, |ui| {
-                                                ui.set_height(tab_metrics.chip_height);
-                                                ui.horizontal(|ui| {
-                                                    ui.spacing_mut().item_spacing.x = 4.0;
-                                                    ui.label(
-                                                        RichText::new("●")
-                                                            .font(t::tabs_font())
-                                                            .color(t::red()),
-                                                    );
-                                                    ui.label(
-                                                        RichText::new("Live")
-                                                            .font(t::tabs_font())
-                                                            .color(fg)
-                                                            .strong(),
-                                                    );
-                                                    if count > 0 {
-                                                        ui.label(
-                                                            RichText::new(format!("({count})"))
-                                                                .font(t::tabs_font())
-                                                                .color(t::text_muted()),
-                                                        );
-                                                    }
-                                                });
-                                            });
-                                        // Raw hit-test over the painted frame's
-                                        // rect - this does NOT apply egui widget
-                                        // visuals (no hover/active overlay on
-                                        // top of the custom frame fill).
-                                        let resp = ui.interact(
-                                            tab_frame.response.rect,
-                                            egui::Id::new("live_feed_tab_chip"),
-                                            egui::Sense::click(),
-                                        );
-                                        if resp.clicked() {
-                                            ch_selected = Some(live_id);
+                                        let tabs = [
+                                            (ChannelId::live_feed(), self.state.live_channels.len(), 0),
+                                            (ChannelId::mentions(), self.state.mentions.len(), self.state.mentions_unread),
+                                        ];
+                                        for (channel, total, unread) in tabs {
+                                            let active = self.state.active_channel.as_ref() == Some(&channel);
+                                            let response = pinned_channel_tab(ui, &channel, total, unread, active, tab_metrics);
+                                            if active && active_changed {
+                                                response.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+                                            }
+                                            if response.clicked() {
+                                                ch_selected = Some(channel);
+                                            }
                                         }
                                     }
-                                    // Pinned "Mentions" chip next to the Live
-                                    // chip when logged in. Unread count takes
-                                    // priority over total count (matches the
-                                    // Live chip's viewer-count display rules).
-                                    if self.state.auth.logged_in {
-                                        let mentions_id = crust_core::ChannelId::mentions();
-                                        let is_active =
-                                            self.state.active_channel.as_ref() == Some(&mentions_id);
-                                        let (fg, bg) = if is_active {
-                                            (t::text_primary(), t::tab_selected_bg())
-                                        } else {
-                                            (t::text_primary(), t::bg_surface())
-                                        };
-                                        let stroke = if is_active {
-                                            egui::Stroke::new(1.0_f32, t::border_accent())
-                                        } else {
-                                            egui::Stroke::new(1.0_f32, t::border_subtle())
-                                        };
-                                        let total = self.state.mentions.len();
-                                        let unread = self.state.mentions_unread;
-                                        let tab_frame = egui::Frame::new()
-                                            .fill(bg)
-                                            .stroke(stroke)
-                                            .corner_radius(t::RADIUS_SM)
-                                            .inner_margin(egui::Margin::symmetric(
-                                                tab_metrics.chip_pad_x,
-                                                tab_metrics.chip_pad_y,
-                                            ))
-                                            .show(ui, |ui| {
-                                                ui.set_height(tab_metrics.chip_height);
-                                                ui.horizontal(|ui| {
-                                                    ui.spacing_mut().item_spacing.x = 4.0;
-                                                    ui.label(
-                                                        RichText::new("@")
-                                                            .font(t::tabs_font())
-                                                            .color(t::accent())
-                                                            .strong(),
-                                                    );
-                                                    ui.label(
-                                                        RichText::new("Mentions")
-                                                            .font(t::tabs_font())
-                                                            .color(fg)
-                                                            .strong(),
-                                                    );
-                                                    if unread > 0 {
-                                                        let label = if unread > 99 {
-                                                            "99+".to_owned()
-                                                        } else {
-                                                            format!("{unread}")
-                                                        };
-                                                        egui::Frame::new()
-                                                            .fill(t::mention_pill_bg())
-                                                            .corner_radius(t::RADIUS_SM)
-                                                            .inner_margin(egui::Margin::symmetric(
-                                                                5, 0,
-                                                            ))
-                                                            .show(ui, |ui| {
-                                                                ui.label(
-                                                                    RichText::new(label)
-                                                                        .font(t::tiny())
-                                                                        .strong()
-                                                                        .color(t::text_primary()),
-                                                                );
-                                                            });
-                                                    } else if total > 0 {
-                                                        ui.label(
-                                                            RichText::new(format!("({total})"))
-                                                                .font(t::tabs_font())
-                                                                .color(t::text_muted()),
-                                                        );
-                                                    }
-                                                });
-                                            });
-                                        let resp = ui.interact(
-                                            tab_frame.response.rect,
-                                            egui::Id::new("mentions_tab_chip"),
-                                            egui::Sense::click(),
-                                        );
-                                        if resp.clicked() {
-                                            ch_selected = Some(mentions_id);
-                                        }
-                                    }
-                                    // Collect hidden channels up-front so we
-                                    // can both skip them in the render loop
-                                    // and surface them via the "N hidden"
-                                    // escape-hatch chip at the end of the
-                                    // strip. Without that chip an offline
-                                    // channel with `hide_when_offline` has
-                                    // no reachable right-click target -
-                                    // quick-switch (Ctrl+K) still works, but
-                                    // isn't discoverable enough.
-                                    let hidden_channels: Vec<ChannelId> = self
-                                        .state
-                                        .channel_order
-                                        .iter()
-                                        .filter(|ch| self.tab_is_hidden(ch))
-                                        .cloned()
-                                        .collect();
-                                    for ch in self.state.channel_order.iter() {
+                                    let mut hidden_channels = Vec::new();
+                                    for ch in &self.state.channel_order {
                                         if self.tab_is_hidden(ch) {
+                                            hidden_channels.push(ch.clone());
                                             continue;
                                         }
                                         let is_active =
@@ -10502,90 +10427,41 @@ impl CrustApp {
                                             egui::Stroke::new(1.0_f32, t::border_subtle())
                                         };
 
-                                        let mut close_clicked = false;
-                                        let tab_frame = egui::Frame::new()
-                                            .fill(bg)
-                                            .stroke(tab_stroke)
-                                            .corner_radius(t::RADIUS_SM)
-                                            .inner_margin(egui::Margin::symmetric(
-                                                tab_metrics.chip_pad_x,
-                                                tab_metrics.chip_pad_y,
-                                            ))
-                                            .show(ui, |ui| {
-                                                ui.set_height(tab_metrics.chip_height);
-                                                ui.horizontal(|ui| {
-                                                    ui.spacing_mut().item_spacing.x = 4.0;
-
-                                                    if self.show_tab_live_indicators && is_live {
-                                                        ui.label(
-                                                            RichText::new("●")
-                                                                .font(t::tabs_font())
-                                                                .color(t::red()),
-                                                        );
-                                                    }
-
-                                                    ui.add_sized(
-                                                        [
-                                                            tab_metrics.label_width,
-                                                            tab_metrics.chip_height - 2.0,
-                                                        ],
-                                                        egui::Label::new(
-                                                            RichText::new(&label)
-                                                                .font(t::tabs_font())
-                                                                .color(fg),
-                                                        )
-                                                        .truncate(),
-                                                    );
-
-                                                    if mentions > 0 {
-                                                        channel_tab_badge(
-                                                            ui,
-                                                            compact_badge_count(mentions),
-                                                            t::text_primary(),
-                                                            t::mention_pill_bg(),
-                                                        );
-                                                    } else if unread > 0 {
-                                                        channel_tab_badge(
-                                                            ui,
-                                                            compact_badge_count(unread),
-                                                            t::text_secondary(),
-                                                            t::bg_raised(),
-                                                        );
-                                                    }
-
-                                                    if self.show_tab_close_buttons && is_active {
-                                                        let close = ui
-                                                            .add_sized(
-                                                                [
-                                                                    tab_metrics.close_button_size,
-                                                                    tab_metrics.close_button_size,
-                                                                ],
-                                                                egui::Button::new(
-                                                                    RichText::new("×")
-                                                                        .font(t::tabs_font())
-                                                                        .color(t::text_secondary()),
-                                                                )
-                                                                .frame(false),
-                                                            )
-                                                            .on_hover_text("Close channel");
-                                                        if close.clicked() {
-                                                            close_clicked = true;
-                                                        }
-                                                    } else {
-                                                        ui.allocate_space(egui::vec2(
-                                                            tab_metrics.close_button_size,
-                                                            tab_metrics.close_button_size,
-                                                        ));
-                                                    }
-                                                });
-                                            });
-
-                                        let resp = ui.interact(
-                                            tab_frame.response.rect,
-                                            egui::Id::new("channel_tab_chip").with(ch.as_str()),
-                                            egui::Sense::click_and_drag(),
+                                        let size = egui::vec2(
+                                            tab_metrics.label_width + 2.0 * f32::from(tab_metrics.chip_pad_x),
+                                            tab_metrics.chip_height + 2.0 * f32::from(tab_metrics.chip_pad_y),
                                         );
-
+                                        let (_, rect) = ui.allocate_space(size);
+                                        let id = egui::Id::new("channel_tab_chip").with(ch.as_str());
+                                        let resp = ui.interact(rect, id, egui::Sense::click_and_drag());
+                                        resp.widget_info(|| egui::WidgetInfo::selected(
+                                            egui::WidgetType::Button, ui.is_enabled(), is_active, &label,
+                                        ));
+                                        ui.painter().rect(rect, t::RADIUS_SM,
+                                            if resp.hovered() && !is_active { t::tab_hover_bg() } else { bg },
+                                            if resp.has_focus() { egui::Stroke::new(2.0_f32, t::accent()) } else { tab_stroke },
+                                            egui::StrokeKind::Inside);
+                                        let mut content = rect.shrink2(egui::vec2(f32::from(tab_metrics.chip_pad_x), 0.0));
+                                        let mut close_clicked = false;
+                                        if self.show_tab_close_buttons {
+                                            let side = tab_metrics.close_button_size.max(16.0).min(content.height());
+                                            let close = egui::Rect::from_center_size(content.right_center()
+                                                - egui::vec2(side * 0.5, 0.0), egui::vec2(side, side));
+                                            if is_active {
+                                                close_clicked = chrome::close_channel_at(ui, close, id.with("close")).clicked();
+                                            }
+                                            content.max.x = close.left() - 4.0;
+                                        }
+                                        ChannelLabel {
+                                            channel: ch, name_font: t::tabs_font(), secondary_font: t::tiny(),
+                                            count_font: t::tiny(), color: fg, unread, mentions,
+                                            live: (self.show_tab_live_indicators && is_live).then_some(true),
+                                            show_service: false,
+                                        }.paint(ui, content);
+                                        if is_active && active_changed {
+                                            resp.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+                                        }
+                                        let resp = resp.on_hover_text(&label);
                                         if close_clicked {
                                             ch_closed = Some(ch.clone());
                                         } else if resp.clicked() {
@@ -10875,12 +10751,13 @@ impl CrustApp {
                             );
                             ui.add_space(8.0);
                         }
-                        ui.label(
-                            RichText::new("CHANNELS")
-                                .font(t::heading())
-                                .strong()
-                                .color(t::text_muted()),
-                        );
+                        ui.label(RichText::new("Channels").font(t::heading()).strong().color(t::text_primary()));
+                        ui.add_space(4.0);
+                        if ui.add_sized([ui.available_width(), t::bar_h()],
+                            egui::Button::new(RichText::new("Switch channel").font(t::topbar_font())))
+                            .on_hover_text("Search channels, windows and whispers").clicked() {
+                            self.open_channel_quick_switch();
+                        }
                         ui.add_space(4.0);
                         ui.add(egui::Separator::default().spacing(6.0));
 
@@ -11232,7 +11109,6 @@ impl CrustApp {
                         let ch = self.split_panes.panes[pi].channel.clone();
                         let Some((_, pane_rect)) = pane_rects.iter().find(|(id, _)| *id == self.split_panes.panes[pi].id) else { continue; };
                         let pane_rect = *pane_rect;
-                        let pane_w = pane_rect.width();
 
                         // Child controls also select their pane before dispatching actions.
                         if pane_pointer_pressed(ctx, pane_rect, ui.layer_id()) {
@@ -11310,11 +11186,12 @@ impl CrustApp {
                             close_other_panes = Some(pi);
                         }
                         if header.toggle_search_clicked {
-                            let search = &mut self.split_panes.panes[pi].search;
-                            if search.open {
-                                search.close();
+                            let pane = &mut self.split_panes.panes[pi];
+                            if pane.search.open {
+                                pane.search.close();
+                                request_composer_focus(ctx, Some(chat_composer_id(Some(pane.id))));
                             } else {
-                                search.request_open();
+                                pane.search.request_open();
                             }
                         }
                         if let Some(axis) = header.split { split_pane = Some((pi, axis)); }
@@ -11378,7 +11255,7 @@ impl CrustApp {
                             + (t::INPUT_MARGIN.top + t::INPUT_MARGIN.bottom)
                                 as f32
                             + pane_inner_pad
-                            + crate::widgets::chat_input::chat_input_counter_height(
+                            + crate::widgets::chat_input::chat_input_extra_height(
                                 ctx, pane_rect.width() - 2.0 * pane_inner_pad,
                                 &ch, &self.split_panes.panes[pi].input_buf,
                             )
@@ -11428,11 +11305,7 @@ impl CrustApp {
                                 hotkey_bindings: &self.hotkey_bindings,
                                 channel: &ch,
                                 logged_in: self.state.auth.logged_in,
-                                username: self
-                                    .state
-                                    .auth
-                                    .username
-                                    .as_deref(),
+                                username: self.irc_status_panel.composer_identity(&ch, self.state.auth.username.as_deref()),
                                 emote_catalog: self.input_emote_catalogs.get(&ch).map(Vec::as_slice).unwrap_or(&[]),
                                 emote_bytes: &self.emote_bytes,
                                 emote_picker_open: picker_open,
@@ -11484,56 +11357,31 @@ impl CrustApp {
 
                         // Message list (remaining space)
                         // Region between header bottom and input top.
-                        let mut search_h = 0.0;
                         let content_bottom = (input_rect.top() - pane_inner_pad).max(pane_rect.top());
                         let content_top = (pane_rect.top() + split_header_height() + pane_inner_pad).min(content_bottom);
+                        let msg_rect = egui::Rect::from_min_max(
+                            egui::pos2(input_rect.left(), content_top),
+                            egui::pos2(input_rect.right(), content_bottom),
+                        );
                         if let Some(ch_state) = self.state.channels.get(&ch) {
-                            let search_open = self.split_panes.panes[pi].search.open;
-                            if search_open {
-                                {
-                                    let search = &mut self.split_panes.panes[pi].search;
-                                    search.local_history_exhausted = ch_state.local_history_exhausted;
-                                    if should_use_search_window(pane_w) {
-                                        show_message_search_window(
-                                            ctx,
-                                            &ch,
-                                            &ch_state.messages,
-                                            search,
-                                            self.always_on_top,
-                                        );
-                                    } else {
-                                        let search_rect = egui::Rect::from_min_max(
-                                            egui::pos2(input_rect.left(), content_top),
-                                            egui::pos2(input_rect.right(), content_bottom),
-                                        );
-                                        let mut search_ui = pane_ui.new_child(
-                                            egui::UiBuilder::new()
-                                                .max_rect(search_rect)
-                                                .layout(egui::Layout::top_down(egui::Align::LEFT)),
-                                        );
-                                        search_ui.set_clip_rect(search_rect);
-                                        search_h = show_message_search_inline(
-                                            &mut search_ui,
-                                            &ch,
-                                            &ch_state.messages,
-                                            search,
-                                        ) + pane_inner_pad;
-                                    }
-                                    if search.take_load_more_local_request() {
-                                        let oldest_ts = ch_state
-                                            .messages
-                                            .front()
-                                            .map(|m| m.timestamp.timestamp_millis())
-                                            .unwrap_or(i64::MAX);
-                                        self.request_older_local_history(&ch, oldest_ts);
-                                    }
+                            let pane = &mut self.split_panes.panes[pi];
+                            let search = &mut pane.search;
+                            if search.open {
+                                search.local_history_exhausted = ch_state.local_history_exhausted;
+                                show_message_search_bar(ctx, msg_rect.intersect(pane_ui.clip_rect()), &ch, &ch_state.messages, search);
+                                if !search.open {
+                                    request_composer_focus(ctx, Some(chat_composer_id(Some(pane.id))));
+                                }
+                                if search.take_load_more_local_request() {
+                                    let oldest_ts = ch_state
+                                        .messages
+                                        .front()
+                                        .map(|m| m.timestamp.timestamp_millis())
+                                        .unwrap_or(i64::MAX);
+                                    self.request_older_local_history(&ch, oldest_ts);
                                 }
                             }
                         }
-                        let msg_rect = egui::Rect::from_min_max(
-                            egui::pos2(input_rect.left(), content_top + search_h),
-                            egui::pos2(input_rect.right(), content_bottom),
-                        );
                         if msg_rect.height() > 8.0 {
                             let mut raid_banner_dismissed = false;
                             let hype_banner = self.state.hype_train_for(&ch).cloned();
@@ -11730,7 +11578,12 @@ impl CrustApp {
                     }
                     if header.toggle_search_clicked {
                         let search = self.message_search_mut(&active_ch);
-                        if search.open { search.close(); } else { search.request_open(); }
+                        if search.open {
+                            search.close();
+                            self.focus_chat_composer(ctx);
+                        } else {
+                            search.request_open();
+                        }
                     }
                     if header.filters_clicked {
                         self.single_pane_filters.entry(active_ch.clone()).or_default().editor_open = true;
@@ -11798,7 +11651,7 @@ impl CrustApp {
                         input_box_h + (t::INPUT_MARGIN.top + t::INPUT_MARGIN.bottom) as f32
                     };
                     let input_panel_h = input_panel_h
-                        + crate::widgets::chat_input::chat_input_counter_height(
+                        + crate::widgets::chat_input::chat_input_extra_height(
                             ctx, ui.available_width(), &active_ch, &self.chat_input_buf,
                         );
                     TopBottomPanel::bottom("chat_input_panel")
@@ -11823,7 +11676,7 @@ impl CrustApp {
                                 hotkey_bindings: &self.hotkey_bindings,
                                 channel: &active_ch,
                                 logged_in: self.state.auth.logged_in,
-                                username: self.state.auth.username.as_deref(),
+                                username: self.irc_status_panel.composer_identity(&active_ch, self.state.auth.username.as_deref()),
                                 emote_catalog: self.input_emote_catalogs.get(&active_ch).map(Vec::as_slice).unwrap_or(&[]),
                                 emote_bytes: &self.emote_bytes,
                                 emote_picker_open: self.emote_picker.open,
@@ -11895,32 +11748,10 @@ impl CrustApp {
                         {
                             if let Some(search) = self.message_search.get_mut(&active_ch) {
                                 search.local_history_exhausted = state.local_history_exhausted;
-                                if should_use_search_window(ui.available_width()) {
-                                    show_message_search_window(
-                                        ctx,
-                                        &active_ch,
-                                        &state.messages,
-                                        search,
-                                        self.always_on_top,
-                                    );
-                                } else {
-                                    let search_rect = egui::Rect::from_min_max(
-                                        egui::pos2(ui.min_rect().left() + 6.0, ui.min_rect().top() + 6.0),
-                                        egui::pos2(ui.max_rect().right() - 6.0, ui.max_rect().bottom()),
-                                    );
-                                    let mut search_ui = ui.new_child(
-                                        egui::UiBuilder::new()
-                                            .max_rect(search_rect)
-                                            .layout(egui::Layout::top_down(egui::Align::LEFT)),
-                                    );
-                                    search_ui.set_clip_rect(search_rect);
-                                    let search_h = show_message_search_inline(
-                                        &mut search_ui,
-                                        &active_ch,
-                                        &state.messages,
-                                        search,
-                                    ) + 10.0;
-                                    ui.allocate_space(egui::vec2(0.0, search_h));
+                                let bounds = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+                                show_message_search_bar(ctx, bounds, &active_ch, &state.messages, search);
+                                if !search.open {
+                                    request_composer_focus(ctx, Some(chat_composer_id(None)));
                                 }
                                 if search.take_load_more_local_request() {
                                     let oldest_ts = state
@@ -12023,12 +11854,15 @@ impl CrustApp {
                         self.state.dismiss_raid_banner(&active_ch);
                     }
                 } else {
-                    ui.centered_and_justified(|ui| {
-                        ui.label(
-                            RichText::new("Click \"+ Join\" to open a Twitch channel.")
-                                .color(t::text_muted())
-                                .font(t::body()),
-                        );
+                    let space = (ui.available_height() * 0.32).max(0.0);
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(space);
+                        chrome::brand_mark(ui, 44.0);
+                        ui.add_space(10.0);
+                        ui.heading("Open your first channel");
+                        ui.label(RichText::new("You can read Twitch chat without signing in.").color(t::text_secondary()));
+                        ui.add_space(12.0);
+                        if ui.button("Join channel").clicked() { self.join_dialog.toggle(); }
                     });
                 }
             });
@@ -12192,14 +12026,16 @@ impl CrustApp {
                 mod_action_presets: &self.mod_action_presets,
                 ..MessagePreviewContext::new(&self.emote_bytes, &self.cmd_tx, &self.link_previews)
             };
-            let output: GlobalSearchOutput = show_global_search_window(
+            let output: GlobalSearchOutput = show_global_search_bar(
                 ctx,
                 &self.state.channels,
                 &mut self.global_search,
-                self.always_on_top,
                 preview,
                 self.animations_when_focused,
             );
+            if output.close_requested {
+                self.focus_chat_composer(ctx);
+            }
             self.apply_global_search_output(output);
         }
 
@@ -12277,23 +12113,51 @@ impl CrustApp {
 
 // Helper functions
 
-fn channel_tab_badge(ui: &mut egui::Ui, label: String, fg: Color32, bg: Color32) {
-    egui::Frame::new()
-        .fill(bg)
-        .stroke(egui::Stroke::new(1.0_f32, fg.gamma_multiply(0.35)))
-        .corner_radius(t::RADIUS_SM)
-        .inner_margin(egui::Margin::symmetric(5, 0))
-        .show(ui, |ui| {
-            ui.label(RichText::new(label).font(t::tiny()).strong().color(fg));
-        });
-}
-
-fn compact_badge_count(count: u32) -> String {
-    if count > 99 {
-        "99+".to_owned()
+fn pinned_channel_tab(
+    ui: &mut egui::Ui, channel: &ChannelId, total: usize, unread: u32, active: bool, metrics: TopTabMetrics,
+) -> egui::Response {
+    let (id, name) = if channel.is_live_feed() {
+        ("live_feed_tab_chip", "Live")
     } else {
-        count.to_string()
+        ("mentions_tab_chip", "Mentions")
+    };
+    let font = t::tabs_font();
+    let badge = if unread > 0 {
+        Some(compact_badge_count(unread))
+    } else if total > 0 {
+        Some(format!("({total})"))
+    } else {
+        None
+    };
+    let label_width = ui.painter().layout_no_wrap(name.into(), font.clone(), t::text_primary()).size().x.ceil();
+    let badge_width = badge.as_ref().map_or(0.0, |text| {
+        ui.painter().layout_no_wrap(text.clone(), t::tiny(), t::text_secondary()).size().x.ceil()
+            + if unread > 0 { 14.0 } else { 4.0 }
+    });
+    let pad = f32::from(metrics.chip_pad_x);
+    let glyph_width = font.size.max(12.0);
+    let size = egui::vec2(2.0 * pad + glyph_width + 4.0 + label_width + badge_width,
+        metrics.chip_height + 2.0 * f32::from(metrics.chip_pad_y));
+    let (_, rect) = ui.allocate_space(size);
+    let response = ui.interact(rect, egui::Id::new(id), egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), active, name));
+    let fill = if active { t::tab_selected_bg() } else if response.hovered() { t::tab_hover_bg() } else { t::bg_surface() };
+    let stroke = if response.has_focus() { egui::Stroke::new(2.0_f32, t::accent()) }
+        else { egui::Stroke::new(1.0_f32, if active { t::border_accent() } else { t::border_subtle() }) };
+    ui.painter().rect(rect, t::RADIUS_SM, fill, stroke, egui::StrokeKind::Inside);
+    let mut content = rect.shrink2(egui::vec2(pad, 0.0));
+    let icon = content.left_center() + egui::vec2(glyph_width * 0.5, 0.0);
+    if channel.is_live_feed() {
+        ui.painter().circle_filled(icon, 4.0, t::red());
+    } else {
+        ui.painter().text(icon, egui::Align2::CENTER_CENTER, "@", font.clone(), t::accent());
     }
+    content.min.x += glyph_width + 4.0;
+    if let Some(text) = badge {
+        content.max.x = paint_row_count(ui, content, &text, t::tiny(), unread > 0, t::text_secondary());
+    }
+    paint_row_text(ui, content, name, font, t::text_primary());
+    response
 }
 
 fn rainbow_color(hue: f32, alpha: u8) -> Color32 {
@@ -12532,6 +12396,9 @@ fn install_system_fallback_fonts(ctx: &Context) {
     // Ordered by Unicode coverage breadth. We load ALL that exist and push
     // them as fallbacks so glyphs missing in one font are found in the next.
     const CANDIDATES: &[(&str, &str)] = &[
+        ("interface", r"C:\Windows\Fonts\segoeui.ttf"),
+        ("interface", "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"),
+        ("interface", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
         // DejaVu - good Latin/Greek/Cyrillic/symbols coverage
         ("dejavu", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
         ("dejavu", "/usr/share/fonts/TTF/DejaVuSans.ttf"),
@@ -12616,11 +12483,12 @@ fn install_system_fallback_fonts(ctx: &Context) {
             fonts
                 .font_data
                 .insert(key.clone(), fallback_font_data(path, bytes).into());
-            fonts
-                .families
-                .entry(egui::FontFamily::Proportional)
-                .or_default()
-                .push(key.clone());
+            let proportional = fonts.families.entry(egui::FontFamily::Proportional).or_default();
+            if *name == "interface" {
+                proportional.insert(0, key.clone());
+            } else {
+                proportional.push(key.clone());
+            }
             fonts
                 .families
                 .entry(egui::FontFamily::Monospace)
@@ -16173,6 +16041,37 @@ mod tests {
     }
 
     #[test]
+    fn quick_switch_opens_a_result_from_its_name_service_or_badge() {
+        for target in ["#paperclub", "Twitch channel", "37"] {
+            let (mut app, _commands) = test_app();
+            let room = ChannelId::new("paperclub");
+            app.state.join_channel(room.clone());
+            let other = ChannelId::new("workshop");
+            app.state.join_channel(other.clone());
+            app.activate_channel(other);
+            app.state.channels.get_mut(&room).unwrap().unread_count = 37;
+            let ctx = egui::Context::default();
+            ctx.style_mut(|style| style.interaction.selectable_labels = true);
+            let size = egui::vec2(800.0, 560.0);
+            app.open_channel_quick_switch();
+            app.quick_switch.query = "paper".into();
+            for _ in 0..3 {
+                quick_switch_frame(&ctx, &mut app, size, Vec::new(), false);
+            }
+            let output = quick_switch_frame(&ctx, &mut app, size, Vec::new(), false).1;
+            let pos = visible_text_rect(&output, target).expect("result text is visible").center();
+            for pressed in [true, false] {
+                let events = vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
+                    pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,
+                }];
+                quick_switch_frame(&ctx, &mut app, size, events, false);
+            }
+            assert!(!app.quick_switch.open, "click on {target} left the switcher open");
+            assert_eq!(app.state.active_channel.as_ref(), Some(&room));
+        }
+    }
+
+    #[test]
     fn quick_switch_keyboard_selection_survives_stationary_hover_and_scrolls_into_view() {
         let (mut app, _commands) = test_app();
         for index in 0..24 {
@@ -16186,6 +16085,9 @@ mod tests {
             output = quick_switch_frame(&ctx, &mut app, size, Vec::new(), false).1;
         }
         let first = visible_text_rect(&output, "#room00").expect("first row is visible");
+        let last_id = super::ChannelQuickSwitch::row_id(
+            &super::QuickSwitchEntry::Channel(ChannelId::new("room23")));
+        assert!(ctx.read_response(last_id).is_none(), "offscreen results should skip widget layout");
         quick_switch_frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(first.center())], false);
         for index in 1..24 {
             let events = shortcut_input(egui::Key::ArrowDown, egui::Modifiers::NONE).events;
@@ -16196,6 +16098,10 @@ mod tests {
             output = quick_switch_frame(&ctx, &mut app, size, Vec::new(), false).1;
         }
         assert!(visible_text_rect(&output, "#room23").is_some());
+        ctx.memory_mut(|memory| memory.request_focus(last_id));
+        let escape = shortcut_input(egui::Key::Escape, egui::Modifiers::NONE).events;
+        quick_switch_frame(&ctx, &mut app, size, escape, false);
+        assert!(!app.quick_switch.open, "Escape closes the switcher from a focused result");
         assert_eq!(app.quick_switch.selected, 23);
     }
 
@@ -17505,6 +17411,52 @@ mod tests {
     }
 
     #[test]
+    fn channel_navigation_keeps_names_aligned_and_close_separate() {
+        for layout in [super::ChannelLayout::Sidebar, super::ChannelLayout::TopTabs] {
+            let (mut app, _commands) = test_app();
+            let ctx = egui::Context::default();
+            app.channel_layout = layout;
+            app.sidebar_visible = true;
+            app.show_tab_close_buttons = true;
+            let rooms = [ChannelId::new("studio"), ChannelId::irc("localhost", 6667, false, "paperclub"),
+                ChannelId::kick("workshop")];
+            for room in &rooms { app.state.join_channel(room.clone()); }
+            app.activate_channel(rooms[0].clone());
+            app.state.channels.get_mut(&rooms[1]).unwrap().unread_count = 27;
+            let mut frame = egui::FullOutput::default();
+            for _ in 0..4 { frame = production_ui_frame(&ctx, &mut app, Vec::new()); }
+            let mut previous_inset: Option<f32> = None;
+            for room in &rooms {
+                let name = visible_text_rect(&frame, room.display_name()).expect("navigation label is visible");
+                let id = if layout == super::ChannelLayout::Sidebar {
+                    egui::Id::new("ch_row").with(room)
+                } else {
+                    egui::Id::new("channel_tab_chip").with(room.as_str())
+                };
+                let row = ctx.read_response(id).unwrap().rect;
+                assert!((name.center().y - row.center().y).abs() <= 1.0);
+                let inset = name.left() - row.left();
+                assert!(previous_inset.is_none_or(|previous| (previous - inset).abs() <= 1.0));
+                previous_inset = Some(inset);
+            }
+            let badge = visible_text_rect(&frame, "27").unwrap().center();
+            click_production_ui(&ctx, &mut app, badge);
+            assert_eq!(app.state.active_channel.as_ref(), Some(&rooms[1]));
+            if layout == super::ChannelLayout::TopTabs {
+                let tab = egui::Id::new("channel_tab_chip").with(rooms[1].as_str());
+                for _ in 0..3 { production_ui_frame(&ctx, &mut app, Vec::new()); }
+                let (frame, close) = production_ui_frame_with_response(&ctx, &mut app, Vec::new(), Some(tab.with("close")));
+                let close = close.unwrap().rect;
+                let name = visible_text_rect(&frame, "paperclub").unwrap();
+                assert!((close.center().y - name.center().y).abs() <= 1.0, "close {close:?}, name {name:?}");
+                click_production_ui(&ctx, &mut app, close.center());
+                assert!(!app.state.channel_order.contains(&rooms[1]));
+                assert!(app.state.channel_order.contains(&rooms[2]));
+            }
+        }
+    }
+
+    #[test]
     fn saved_layout_sidebar_click_keeps_the_channel_under_the_pointer() {
         let (mut app, _commands) = test_app();
         let ctx = egui::Context::default();
@@ -17513,7 +17465,7 @@ mod tests {
         for name in ["first", "second"] { app.state.join_channel(ChannelId::new(name)); }
         let mut output = egui::FullOutput::default();
         for _ in 0..3 { output = production_ui_frame(&ctx, &mut app, Vec::new()); }
-        let point = visible_text_rect(&output, "# second").expect("the target sidebar row is visible").center();
+        let point = visible_text_rect(&output, "second").expect("the target sidebar row is visible").center();
         app.apply_event(saved_layout_event(), &ctx);
         app.state.join_channel(ChannelId::new("delayed"));
         for pressed in [true, false] {
@@ -18764,20 +18716,13 @@ mod tests {
         }
     }
 
-    fn native_search_action_frame(
+    fn search_action_frame(
         ctx: &egui::Context,
         app: &mut super::CrustApp,
         action: super::GlobalSearchOutput,
     ) -> egui::FullOutput {
         app.egui_ctx = Some(ctx.clone());
-        let search = egui::ViewportId::from_hash_of("global_search");
-        let mut input = egui::RawInput { viewport_id: search, ..Default::default() };
-        input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap().focused = Some(false);
-        input.viewports.insert(search, egui::ViewportInfo {
-            parent: Some(egui::ViewportId::ROOT),
-            focused: Some(true),
-            ..Default::default()
-        });
+        let input = egui::RawInput::default();
         let mut action = Some(action);
         ctx.run(input, |_| {
             if let Some(action) = action.take() {
@@ -18800,7 +18745,7 @@ mod tests {
     }
 
     #[test]
-    fn native_search_actions_close_only_the_source_and_preserve_the_query_and_draft() {
+    fn search_actions_dismiss_the_bar_and_preserve_the_query_and_draft() {
         for action in ["thread", "profile", "reply", "result_jump", "context_jump", "jump_and_profile"] {
             let (mut app, mut commands) = test_app();
             let ctx = egui::Context::default();
@@ -18828,14 +18773,14 @@ mod tests {
                 }
                 _ => unreachable!(),
             }
-            let rendered = native_search_action_frame(&ctx, &mut app, output);
+            let rendered = search_action_frame(&ctx, &mut app, output);
             assert!(requested_main_focus(&rendered), "{action} must activate its destination window");
             assert!(rendered.viewport_output.iter().all(|(id, viewport)| {
                 *id == egui::ViewportId::ROOT
                     || viewport.commands.iter().all(|command| !matches!(command, egui::ViewportCommand::Focus))
             }), "{action} must not reactivate the source window");
             assert!(!app.global_search.open, "{action} must uncover its destination");
-            assert_eq!(requested_viewport_closures(&rendered), [egui::ViewportId::from_hash_of("global_search")]);
+            assert!(requested_viewport_closures(&rendered).is_empty());
             assert!(app.message_search.get(&channel).unwrap().open, "the channel search must stay open");
             assert_eq!(app.global_search.input, "search target");
             assert_eq!(app.chat_input_buf, "main draft");
@@ -18857,7 +18802,7 @@ mod tests {
             app.global_search.request_open();
             assert!(app.global_search.open);
             assert_eq!(app.global_search.input, "search target", "reopening must restore the query");
-            let idle = native_search_action_frame(&ctx, &mut app, Default::default());
+            let idle = search_action_frame(&ctx, &mut app, Default::default());
             assert!(!requested_main_focus(&idle), "an idle search frame must not repeat the handoff");
             assert!(requested_viewport_closures(&idle).is_empty());
             assert!(app.global_search.open);
@@ -18891,7 +18836,7 @@ mod tests {
                 }
                 _ => unreachable!(),
             }
-            let rendered = native_search_action_frame(&ctx, &mut app, output);
+            let rendered = search_action_frame(&ctx, &mut app, output);
             assert!(!requested_main_focus(&rendered), "{action}");
             assert!(requested_viewport_closures(&rendered).is_empty(), "{action} must keep the source visible");
             assert!(app.global_search.open);
@@ -18917,7 +18862,7 @@ mod tests {
         app.chat_input_buf = "main draft".into();
         app.global_search.open = true;
         app.global_search.input = "search target".into();
-        let output = native_search_action_frame(&ctx, &mut app, super::GlobalSearchOutput {
+        let output = search_action_frame(&ctx, &mut app, super::GlobalSearchOutput {
             message_actions: super::MessagePreviewActions { open_thread: Some(message), ..Default::default() },
             ..Default::default()
         });

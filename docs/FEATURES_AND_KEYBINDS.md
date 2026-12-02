@@ -3,6 +3,22 @@
 This reference covers chat features, default shortcuts, mouse actions, and slash
 commands. Kick and generic IRC support remain beta features.
 
+## Desktop workspace
+
+At desktop width, the left rail opens Join, cross-channel search, chat windows,
+whispers and settings. Moderation appears when the focused channel permits it.
+The workspace menu holds analytics, performance, IRC status and layout controls.
+Short or narrow windows use the compact toolbar. Use **Switch channel** in the
+sidebar or press **Ctrl+K** to find an open channel, detached window, overlay or
+whisper. Raising a click-through overlay keeps its current interaction mode.
+Choose **Chat windows → Interact** to type in it.
+
+The label above each composer identifies its destination. IRC rooms show their
+server and the nickname reported by that server. Twitch shows the active account
+or anonymous reading mode. Kick identifies its read-only chat. Use **Alt+Enter**
+for a line break in a draft. Sending joins the lines into one chat message. While
+reading older messages, **Back to live** returns to the newest row.
+
 ## Feature overview
 
 ### Platforms and transports
@@ -21,7 +37,7 @@ commands. Kick and generic IRC support remain beta features.
 - Unread and mention counters for channels
 - Quick switch palette (Ctrl+K):
   - mention-first ordering (mentions -> unread -> others)
-  - unified channel + whisper-thread list
+  - channels, detached windows, overlays and whisper threads
   - query aliases for platforms and whispers
   - keyboard navigation that scrolls selection into view and follows search focus
 - Nested chat layouts (up to 32 panes):
@@ -304,17 +320,17 @@ found until you update the selection.
 - Per-channel local message logging and indexing (SQLite)
 - Ordered background log writes and an indexed Mentions query
 - Older local history paging, including messages with identical timestamps and rows without server IDs
-- Per-channel message search/filter UI
-- Local search fields fit the popup width. Help and regex errors wrap, and a
-  scrollbar appears only when the form is taller than the window.
+- Channel search floats over the transcript and filters messages as you type.
+  Open **Filters** to search by sender or regular expression, clear the query
+  or load older messages.
 - Cross-channel search with predicates such as `from:<user>`, `has:link`, `in:<channel>`, `is:announcement`, and `regex:"<pattern>"`
 - Saved expression filters can match announcements with `flags.announcement`.
 - Search navigation that follows input/result focus and leaves other controls' keys alone
 - Search results and recent messages in user cards use the chat renderer for
   emotes, badges, replies, subscription messages, links, and message actions
-- Opening a message, reply, thread, or user card from cross-channel search closes
-  its window and returns focus to chat. Reopening search in the same session
-  restores the query.
+- Cross-channel search opens in the main workspace and expands as results
+  arrive. Use the arrow keys to choose a result and Enter to open it.
+  Selecting a destination dismisses the bar. Reopening search restores the query.
 - Case-insensitive search regexes by default; inline regex flags can request case-sensitive matching
 - Subscriber-tier searches distinguish tier from subscription length; comma-separated `is:` values match any listed flag
 - Data directories via `directories::ProjectDirs` for config/cache/logs
@@ -376,8 +392,8 @@ expression editor first. A subsequent Escape closes the active Settings window.
 | Keybind | Behavior |
 | --- | --- |
 | Ctrl+K | Open quick switch palette |
-| Ctrl+F | Open message search on active channel/pane |
-| Ctrl+Shift+F | Open cross-channel search popup (predicate DSL) |
+| Ctrl+F | Focus the search bar in the active channel or pane |
+| Ctrl+Shift+F | Open or close the cross-channel search bar |
 | Ctrl+, | Open settings |
 | Ctrl+W | Close the focused chat window, split, or channel tab |
 | Escape | Close quick switch, focused search controls, or the active Settings window after its child controls |

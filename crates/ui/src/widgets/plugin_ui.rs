@@ -221,7 +221,7 @@ fn render_settings_page_registration(
         PluginUiSurfaceKind::SettingsPage,
         &registration.page.id,
     );
-    let mut frame = egui::Frame::group(ui.style());
+    let mut frame = super::chrome::card_frame();
     if let Some(fill) = color_from_style(&registration.page.style, ui) {
         frame.fill = fill;
     }
@@ -706,6 +706,9 @@ fn render_text_input(
     } else {
         egui::TextEdit::singleline(&mut value)
     };
+    let caption = widget.title.as_deref().or(widget.text.as_deref()).unwrap_or(&key);
+    let label = ui.label(styled_text(caption, &widget.style, ui));
+    edit = edit.id(ui.make_persistent_id((surface_key_value, &key))).desired_width(ui.available_width());
     if let Some(placeholder) = widget.placeholder.as_deref() {
         edit = edit.hint_text(placeholder);
     }
@@ -714,13 +717,14 @@ fn render_text_input(
     }
     let response = if let Some(width) = widget.style.width {
         ui.add_enabled_ui(enabled(&widget.style), |ui| {
-            ui.add_sized([width, widget.style.height.unwrap_or(24.0)], edit)
+            ui.add_sized([width.min(ui.available_width()), widget.style.height.unwrap_or(24.0)], edit)
         })
         .inner
     } else {
         ui.add_enabled_ui(enabled(&widget.style), |ui| ui.add(edit))
             .inner
     };
+    let response = response.labelled_by(label.id);
     if response.changed() {
         on_value_changed(
             plugin_name,

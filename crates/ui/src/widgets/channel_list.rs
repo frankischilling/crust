@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use egui::{Color32, Id, RichText, ScrollArea, Ui};
 
 use crate::theme as t;
-use crate::widgets::chrome::{self, ChromeIcon, IconButtonState};
+use crate::widgets::chrome;
 use crust_core::model::{ChannelId, ChannelState};
 use crust_core::state::TabVisibilityRule;
 
@@ -101,7 +101,7 @@ impl SidebarRowStyle {
     }
 }
 
-fn paint_row_text(ui: &Ui, rect: egui::Rect, text: &str, font: egui::FontId, color: Color32) {
+pub(crate) fn paint_row_text(ui: &Ui, rect: egui::Rect, text: &str, font: egui::FontId, color: Color32) {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
@@ -116,7 +116,7 @@ fn paint_row_text(ui: &Ui, rect: egui::Rect, text: &str, font: egui::FontId, col
 }
 
 /// Draw the count at the right edge and return the remaining text boundary.
-fn paint_row_count(
+pub(crate) fn paint_row_count(
     ui: &Ui,
     rect: egui::Rect,
     text: &str,
@@ -145,6 +145,83 @@ fn paint_row_count(
     }
     paint_row_text(ui, badge.shrink2(padding), text, font, color);
     (badge.left() - ROW_CONTENT_GAP).max(rect.left())
+}
+
+pub(crate) fn compact_badge_count(count: u32) -> String {
+    if count > 99 {
+        "99+".to_owned()
+    } else {
+        count.to_string()
+    }
+}
+
+fn channel_glyph_width(font: &egui::FontId) -> f32 {
+    font.size.max(12.0)
+}
+
+/// The sidebar and tab strip share the same leading gutter and trailing controls.
+pub(crate) struct ChannelLabel<'a> {
+    pub channel: &'a ChannelId,
+    pub name_font: egui::FontId,
+    pub secondary_font: egui::FontId,
+    pub count_font: egui::FontId,
+    pub color: Color32,
+    pub unread: u32,
+    pub mentions: u32,
+    pub live: Option<bool>,
+    pub show_service: bool,
+}
+
+impl ChannelLabel<'_> {
+    pub fn paint(&self, ui: &Ui, mut rect: egui::Rect) {
+        if !rect.is_positive() {
+            return;
+        }
+        let glyph_width = channel_glyph_width(&self.name_font).min(rect.width());
+        let glyph = if self.channel.is_irc_query() {
+            "@"
+        } else if self.channel.is_irc_server_tab() {
+            "≡"
+        } else {
+            "#"
+        };
+        let glyph_rect = egui::Rect::from_min_size(rect.min, egui::vec2(glyph_width, rect.height()));
+        ui.painter().with_clip_rect(glyph_rect.intersect(ui.clip_rect())).text(
+            glyph_rect.center(), egui::Align2::CENTER_CENTER, glyph, self.name_font.clone(), t::text_muted(),
+        );
+        rect.min.x = (glyph_rect.right() + ROW_CONTENT_GAP).min(rect.right());
+        if let Some(live) = self.live {
+            if rect.width() > 12.0 {
+                ui.painter().circle_filled(
+                    egui::pos2(rect.right() - 4.0, rect.center().y), 3.5,
+                    if live { t::red() } else { t::text_muted() },
+                );
+                rect.max.x -= 12.0;
+            }
+        }
+        if self.show_service && rect.width() > self.name_font.size * 5.5 {
+            let service = if self.channel.is_kick() {
+                Some(("Kick", t::kick_green()))
+            } else if self.channel.is_irc() {
+                Some(("IRC", t::text_muted()))
+            } else {
+                None
+            };
+            if let Some((service, color)) = service {
+                let badge = ui.painter().text(rect.right_center(), egui::Align2::RIGHT_CENTER,
+                    service, self.secondary_font.clone(), color);
+                rect.max.x = (badge.left() - ROW_CONTENT_GAP).max(rect.left());
+            }
+        }
+        let count = if self.mentions > 0 { self.mentions } else { self.unread };
+        if count > 0 {
+            rect.max.x = paint_row_count(
+                ui, rect, &compact_badge_count(count), self.count_font.clone(),
+                self.mentions > 0, self.color,
+            );
+        }
+        paint_row_text(ui, rect, self.channel.display_name(), self.name_font.clone(), self.color);
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -201,12 +278,7 @@ fn pinned_row(
             },
         );
     }
-    let icon_width = ui
-        .painter()
-        .layout_no_wrap("@".to_owned(), style.pin.clone(), t::accent())
-        .size()
-        .x
-        .max(12.0);
+    let icon_width = channel_glyph_width(&style.pin);
     let icon_rect = egui::Rect::from_min_max(
         egui::pos2(row_rect.left() + ROW_PAD_X, row_rect.top() + ROW_PAD_Y),
         egui::pos2(
@@ -598,194 +670,40 @@ impl<'a> ChannelList<'a> {
                     };
 
                     ui.painter().rect_filled(row_rect, t::RADIUS_SM, frame_bg);
-                    let mut row_ui = ui.new_child(
-                        egui::UiBuilder::new()
-                            .id_salt(("channel_row_content", ch))
-                            .max_rect(row_rect.shrink2(egui::vec2(ROW_PAD_X, ROW_PAD_Y)))
-                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                    );
-                    row_ui.set_clip_rect(row_rect.intersect(ui.clip_rect()));
-                    // The row owns label and badge clicks; only its close button
-                    // has a separate action.
-                    row_ui.style_mut().interaction.selectable_labels = false;
-                    {
-                        let ui = &mut row_ui;
-                        ui.spacing_mut().item_spacing.x = 4.0;
-
-                        // Live-status indicator dot.
-                        if self.show_live_indicator && ch.is_twitch() {
-                            if let Some(live_map) = self.live_channels {
-                                if let Some(&is_live) = live_map.get(ch.display_name()) {
-                                    let dot_r = 3.5_f32;
-                                    let (dot_rect, _) = ui.allocate_exact_size(
-                                        egui::vec2(dot_r * 2.0 + 2.0, dot_r * 2.0),
-                                        egui::Sense::hover(),
-                                    );
-                                    let dot_col = if is_live {
-                                        t::red()
-                                    } else {
-                                        t::alpha(t::text_secondary(), 70)
-                                    };
-                                    ui.painter()
-                                        .circle_filled(dot_rect.center(), dot_r, dot_col);
-                                }
-                            }
-                        }
-
-                        // Platform badge for non-Twitch channels
-                        if ch.is_kick() {
-                            ui.label(
-                                RichText::new("K")
-                                    .font(style.secondary.clone())
-                                    .strong()
-                                    .color(t::kick_green()),
-                            );
-                        } else if ch.is_irc() {
-                            ui.label(
-                                RichText::new("IRC")
-                                    .font(style.secondary.clone())
-                                    .strong()
-                                    .color(t::text_muted()),
-                            );
-                        }
-
-                        // Channel name label
-                        let display = ch.display_name();
-                        let prefix = if ch.is_irc_query() {
-                            "@ "
-                        } else if ch.is_kick() || ch.is_irc_server_tab() {
-                            ""
-                        } else {
-                            "# "
-                        };
-                        let name_text = if unread_mentions > 0 {
-                            RichText::new(format!("{prefix}{display}"))
-                                .font(style.name.clone())
-                                .color(t::text_primary())
-                                .strong()
-                        } else if unread_count > 0 {
-                            RichText::new(format!("{prefix}{display}"))
-                                .font(style.name.clone())
-                                .color(t::text_primary())
-                                .strong()
-                        } else if is_active {
-                            RichText::new(format!("{prefix}{display}"))
-                                .font(style.name.clone())
-                                .color(t::text_primary())
-                                .strong()
-                        } else {
-                            RichText::new(format!("{prefix}{display}"))
-                                .font(style.name.clone())
-                                .color(t::text_secondary())
-                        };
-
-                        let badge = if unread_mentions > 0 {
-                            Some((unread_mentions, true))
-                        } else if unread_count > 0 {
-                            Some((unread_count, false))
-                        } else {
-                            None
-                        };
-                        let badge_label = badge.map(|(count, _)| {
-                            if count > 99 {
-                                "99+".to_owned()
-                            } else {
-                                count.to_string()
-                            }
-                        });
-                        let close_size = style.close_size;
-                        let mut trailing_width = if self.show_close_button {
-                            close_size + ui.spacing().item_spacing.x
-                        } else {
-                            0.0
-                        };
-                        if let Some(label) = &badge_label {
-                            let mention = badge.is_some_and(|(_, mention)| mention);
-                            trailing_width += ui
-                                .painter()
-                                .layout_no_wrap(
-                                    label.clone(),
-                                    if mention {
-                                        style.count.clone()
-                                    } else {
-                                        style.secondary.clone()
-                                    },
-                                    t::text_secondary(),
-                                )
-                                .size()
-                                .x
-                                + if mention { 10.0 } else { 0.0 }
-                                + ui.spacing().item_spacing.x;
-                        }
-                        ui.add_sized(
-                            [
-                                (ui.available_width()
-                                    - trailing_width.max(ui.spacing().item_spacing.x))
-                                .max(0.0),
-                                style.name.size,
-                            ],
-                            egui::Label::new(name_text).truncate(),
-                        );
-
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if self.show_close_button {
-                                let mut builder = egui::UiBuilder::new();
-                                if !(is_hovered || is_active) {
-                                    builder = builder.invisible();
-                                }
-                                let close = ui
-                                    .scope_builder(builder, |ui| {
-                                        chrome::icon_button(
-                                            ui,
-                                            ChromeIcon::Close,
-                                            "Close channel",
-                                            IconButtonState {
-                                                compact: true,
-                                                ..Default::default()
-                                            },
-                                        )
-                                    })
-                                    .inner;
-                                if close.clicked() {
-                                    result.closed = Some(ch.clone());
-                                }
-                            }
-                            if unread_mentions > 0 {
-                                // Mentions / highlights badge - semantic warning pill.
-                                let label = if unread_mentions > 99 {
-                                    "99+".to_owned()
-                                } else {
-                                    format!("{unread_mentions}")
-                                };
-                                egui::Frame::new()
-                                    .fill(t::mention_pill_bg())
-                                    .corner_radius(t::RADIUS_SM)
-                                    .inner_margin(egui::Margin::symmetric(5, 0))
-                                    .show(ui, |ui| {
-                                        ui.label(
-                                            egui::RichText::new(label)
-                                                .font(style.count.clone())
-                                                .strong()
-                                                .color(t::text_primary()),
-                                        );
-                                    });
-                            } else if unread_count > 0 {
-                                // Plain unread count.
-                                let label = if unread_count > 99 {
-                                    "99+".to_owned()
-                                } else {
-                                    format!("{unread_count}")
-                                };
-                                ui.label(RichText::new(label).font(style.secondary.clone()).color(
-                                    if is_active || is_hovered {
-                                        t::text_primary()
-                                    } else {
-                                        t::text_secondary()
-                                    },
-                                ));
-                            }
-                        });
+                    if is_active || row_resp.has_focus() {
+                        let edge = row_rect.shrink2(egui::vec2(2.0, 5.0));
+                        ui.painter().vline(edge.left(), edge.y_range(), egui::Stroke::new(2.0_f32, t::accent()));
                     }
+                    let mut content = row_rect.shrink2(egui::vec2(ROW_PAD_X, ROW_PAD_Y));
+                    if self.show_close_button {
+                        let side = style.close_size.min(content.height()).min(content.width());
+                        let close = egui::Rect::from_center_size(
+                            content.right_center() - egui::vec2(side * 0.5, 0.0), egui::vec2(side, side),
+                        );
+                        let close_id = interact_id.with("close");
+                        if is_hovered || is_active || row_resp.has_focus() || ui.memory(|m| m.has_focus(close_id)) {
+                            if chrome::close_channel_at(ui, close, close_id).clicked() {
+                                result.closed = Some(ch.clone());
+                            }
+                        }
+                        content.max.x = (close.left() - ROW_CONTENT_GAP).max(content.left());
+                    }
+                    let live = if self.show_live_indicator && ch.is_twitch() {
+                        self.live_channels.and_then(|channels| channels.get(ch.display_name()).copied())
+                    } else {
+                        None
+                    };
+                    ChannelLabel {
+                        channel: ch,
+                        name_font: style.name.clone(),
+                        secondary_font: style.count.clone(),
+                        count_font: style.secondary.clone(),
+                        color: if is_active || unread_count > 0 || unread_mentions > 0 { t::text_primary() } else { t::text_secondary() },
+                        unread: unread_count,
+                        mentions: unread_mentions,
+                        live,
+                        show_service: true,
+                    }.paint(ui, content);
                     ui.allocate_space(row_rect.size());
 
                     // Reset opacity after the frame.
@@ -988,7 +906,7 @@ mod tests {
                 for (index, row) in rows.iter().enumerate() {
                     let (_, text) = texts
                         .iter()
-                        .find(|(text, _)| text == &format!("# room{index}"))
+                        .find(|(text, _)| text == &format!("room{index}"))
                         .unwrap();
                     assert!(
                         row.expand(0.5).contains_rect(*text),
@@ -1048,7 +966,7 @@ mod tests {
 
     #[test]
     fn channel_names_and_unread_badges_select_their_row() {
-        for label in ["# room2", "2"] {
+        for label in ["room2", "2"] {
             let ctx = egui::Context::default();
             ctx.style_mut(|style| style.interaction.selectable_labels = true);
             let style = row_style(24.0);

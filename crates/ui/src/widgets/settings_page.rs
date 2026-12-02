@@ -1018,7 +1018,7 @@ fn render_settings_search(
                 .add(
                     egui::TextEdit::singleline(&mut navigation.query)
                         .id(search_id)
-                        .hint_text("Find a setting...")
+                        .hint_text("Find a setting")
                         .desired_width((ui.available_width() - clear_width).max(20.0)),
                 )
                 .on_hover_text(
@@ -1110,7 +1110,7 @@ fn render_sections_nav(
                 group = section.group();
                 ui.label(RichText::new(group).font(t::tiny()).color(t::text_helper()));
             }
-            if ui
+            let page = ui
                 .add_sized(
                     [ui.available_width(), 24.0],
                     egui::SelectableLabel::new(
@@ -1118,9 +1118,12 @@ fn render_sections_nav(
                         RichText::new(section.title()).font(t::small()),
                     ),
                 )
-                .on_hover_text(section.subtitle())
-                .clicked()
-            {
+                .on_hover_text(section.subtitle());
+            if *selected == *section {
+                let rect = page.rect.shrink2(egui::vec2(2.0, 5.0));
+                ui.painter().vline(rect.left(), rect.y_range(), egui::Stroke::new(3.0_f32, t::accent()));
+            }
+            if page.clicked() {
                 *selected = *section;
             }
         }
@@ -2700,7 +2703,7 @@ pub fn show_settings_page(
             );
             ui.add_space(6.0);
             if matches.is_empty() {
-                ui.label("No matching settings.");
+                ui.heading("No matching settings");
                 ui.label(
                     RichText::new("Try a page name or an option such as font, sound, or updates.")
                         .font(t::small())
@@ -3131,7 +3134,7 @@ mod responsive_tests {
         }
         harness.click(
             size,
-            visible_text_rect(&output, "Find a setting...")
+            visible_text_rect(&output, "Find a setting")
                 .unwrap()
                 .center(),
         );
@@ -3160,7 +3163,7 @@ mod responsive_tests {
         }
         harness.click(
             size,
-            visible_text_rect(&output, "Find a setting...")
+            visible_text_rect(&output, "Find a setting")
                 .unwrap()
                 .center(),
         );
@@ -3183,7 +3186,7 @@ mod responsive_tests {
         assert_eq!(harness.section, SettingsSection::StreamerMode);
         harness.frame(size, vec![egui::Event::Text("no-such-option".to_owned())]);
         output = harness.frame(size, Vec::new());
-        assert!(visible_text_rect(&output, "No matching settings.").is_some());
+        assert!(visible_text_rect(&output, "No matching settings").is_some());
         assert!(visible_text_rect(&output, "Suppress sound notifications").is_none());
         harness.frame(size, vec![key_event(egui::Key::Escape, true)]);
         output = harness.frame(size, vec![key_event(egui::Key::Escape, false)]);
@@ -3245,7 +3248,7 @@ mod responsive_tests {
         }
         harness.click(
             wide,
-            visible_text_rect(&output, "Find a setting...")
+            visible_text_rect(&output, "Find a setting")
                 .unwrap()
                 .center(),
         );

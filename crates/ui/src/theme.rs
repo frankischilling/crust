@@ -304,36 +304,36 @@ pub fn apply_from_str(s: &str) {
 #[inline]
 pub fn bg_base() -> Color32 {
     if is_light() {
-        Color32::from_rgb(245, 245, 250)
+        Color32::from_rgb(253, 252, 249)
     } else {
-        Color32::from_rgb(13, 13, 18)
+        Color32::from_rgb(21, 24, 30)
     }
 }
 /// Slightly elevated surface - top bar, input tray.
 #[inline]
 pub fn bg_surface() -> Color32 {
     if is_light() {
-        Color32::from_rgb(235, 235, 242)
+        Color32::from_rgb(239, 238, 233)
     } else {
-        Color32::from_rgb(20, 20, 28)
+        Color32::from_rgb(32, 36, 44)
     }
 }
 /// Raised surface - popup backgrounds, autocomplete.
 #[inline]
 pub fn bg_raised() -> Color32 {
     if is_light() {
-        Color32::from_rgb(225, 225, 235)
+        Color32::from_rgb(250, 249, 246)
     } else {
-        Color32::from_rgb(28, 28, 40)
+        Color32::from_rgb(36, 41, 51)
     }
 }
 /// Deeply elevated - dialog / window fill.
 #[inline]
 pub fn bg_dialog() -> Color32 {
     if is_light() {
-        Color32::from_rgb(250, 250, 255)
+        Color32::from_rgb(250, 249, 246)
     } else {
-        Color32::from_rgb(22, 22, 32)
+        Color32::from_rgb(32, 37, 46)
     }
 }
 
@@ -341,18 +341,18 @@ pub fn bg_dialog() -> Color32 {
 #[inline]
 pub fn border_subtle() -> Color32 {
     if is_light() {
-        Color32::from_rgb(200, 200, 215)
+        Color32::from_rgb(209, 208, 203)
     } else {
-        Color32::from_rgb(38, 38, 55)
+        Color32::from_rgb(56, 63, 75)
     }
 }
 /// Focused / prominent border.
 #[inline]
 pub fn border_accent() -> Color32 {
     if is_light() {
-        Color32::from_rgb(130, 110, 200)
+        Color32::from_rgb(119, 96, 170)
     } else {
-        Color32::from_rgb(80, 70, 120)
+        Color32::from_rgb(169, 149, 211)
     }
 }
 
@@ -360,27 +360,27 @@ pub fn border_accent() -> Color32 {
 #[inline]
 pub fn text_primary() -> Color32 {
     if is_light() {
-        Color32::from_rgb(25, 25, 35)
+        Color32::from_rgb(38, 38, 48)
     } else {
-        Color32::from_rgb(225, 225, 235)
+        Color32::from_rgb(238, 237, 243)
     }
 }
 /// Secondary text - timestamps, hints, labels.
 #[inline]
 pub fn text_secondary() -> Color32 {
     if is_light() {
-        Color32::from_rgb(85, 85, 100)
+        Color32::from_rgb(81, 78, 96)
     } else {
-        Color32::from_rgb(130, 130, 148)
+        Color32::from_rgb(192, 190, 204)
     }
 }
-/// Muted - very low-contrast information.
+/// Quiet text for counters and supporting information.
 #[inline]
 pub fn text_muted() -> Color32 {
     if is_light() {
-        Color32::from_rgb(145, 145, 160)
+        Color32::from_rgb(101, 97, 108)
     } else {
-        Color32::from_rgb(72, 72, 90)
+        Color32::from_rgb(157, 157, 170)
     }
 }
 /// Helper text, section labels, and dialog subtitles.
@@ -398,22 +398,22 @@ pub fn text_on_accent() -> Color32 {
     }
 }
 
-/// Twitch-ish purple accent - buttons, highlights, username.
+/// Accent for navigation, focus and actions.
 #[inline]
 pub fn accent() -> Color32 {
     if is_light() {
-        Color32::from_rgb(120, 70, 230)
+        Color32::from_rgb(93, 67, 141)
     } else {
-        Color32::from_rgb(145, 95, 255)
+        Color32::from_rgb(196, 169, 244)
     }
 }
 /// Dim accent - active press, selection fill.
 #[inline]
 pub fn accent_dim() -> Color32 {
     if is_light() {
-        Color32::from_rgb(160, 120, 240)
+        Color32::from_rgb(211, 195, 238)
     } else {
-        Color32::from_rgb(100, 65, 190)
+        Color32::from_rgb(87, 68, 115)
     }
 }
 
@@ -421,9 +421,9 @@ pub fn accent_dim() -> Color32 {
 #[inline]
 pub fn hover_bg() -> Color32 {
     if is_light() {
-        Color32::from_rgb(215, 210, 235)
+        Color32::from_rgb(226, 221, 236)
     } else {
-        Color32::from_rgb(45, 38, 72)
+        Color32::from_rgb(53, 50, 63)
     }
 }
 
@@ -433,7 +433,7 @@ pub fn active_channel_bg() -> Color32 {
     if is_light() {
         Color32::from_rgba_unmultiplied(130, 100, 210, 60)
     } else {
-        Color32::from_rgba_unmultiplied(55, 38, 100, 100)
+        Color32::from_rgba_unmultiplied(154, 126, 200, 58)
     }
 }
 /// Hover row fill for channel list.
@@ -450,27 +450,27 @@ pub fn hover_row_bg() -> Color32 {
 #[inline]
 pub fn green() -> Color32 {
     if is_light() {
-        Color32::from_rgb(30, 160, 70)
+        Color32::from_rgb(40, 108, 89)
     } else {
-        Color32::from_rgb(72, 200, 110)
+        Color32::from_rgb(120, 211, 178)
     }
 }
 /// Warning / reconnecting yellow.
 #[inline]
 pub fn yellow() -> Color32 {
     if is_light() {
-        Color32::from_rgb(180, 140, 10)
+        Color32::from_rgb(128, 92, 18)
     } else {
-        Color32::from_rgb(235, 195, 55)
+        Color32::from_rgb(243, 204, 129)
     }
 }
 /// Error / disconnected red.
 #[inline]
 pub fn red() -> Color32 {
     if is_light() {
-        Color32::from_rgb(200, 45, 45)
+        Color32::from_rgb(166, 49, 69)
     } else {
-        Color32::from_rgb(220, 65, 65)
+        Color32::from_rgb(244, 148, 161)
     }
 }
 
@@ -496,9 +496,9 @@ pub fn mention() -> Color32 {
 #[inline]
 pub fn timestamp() -> Color32 {
     if is_light() {
-        Color32::from_rgb(140, 140, 155)
+        Color32::from_rgb(107, 101, 118)
     } else {
-        Color32::from_rgb(100, 100, 115)
+        Color32::from_rgb(160, 155, 169)
     }
 }
 /// Separator dot between timestamp and badge/name.
@@ -749,25 +749,25 @@ pub fn tooltip_bg() -> Color32 {
     if is_light() {
         Color32::from_rgb(255, 255, 255)
     } else {
-        Color32::from_rgb(40, 40, 48)
+        Color32::from_rgb(48, 53, 63)
     }
 }
 /// Section header background (emote picker, etc.).
 #[inline]
 pub fn section_header_bg() -> Color32 {
     if is_light() {
-        Color32::from_rgb(230, 230, 238)
+        Color32::from_rgb(236, 234, 230)
     } else {
-        Color32::from_rgb(45, 45, 55)
+        Color32::from_rgb(42, 47, 57)
     }
 }
 /// Placeholder / hint text.
 #[inline]
 pub fn placeholder_text() -> Color32 {
     if is_light() {
-        Color32::from_rgb(160, 160, 175)
+        Color32::from_rgb(102, 98, 112)
     } else {
-        Color32::from_rgb(120, 120, 130)
+        Color32::from_rgb(167, 162, 178)
     }
 }
 /// Live-channel red tint for sidebar.
@@ -793,9 +793,9 @@ pub fn overlay_fill() -> Color32 {
 #[inline]
 pub fn bg_header() -> Color32 {
     if is_light() {
-        Color32::from_rgb(228, 228, 236)
+        Color32::from_rgb(233, 232, 227)
     } else {
-        Color32::from_rgb(24, 24, 34)
+        Color32::from_rgb(32, 36, 44)
     }
 }
 
@@ -803,9 +803,9 @@ pub fn bg_header() -> Color32 {
 #[inline]
 pub fn bg_card() -> Color32 {
     if is_light() {
-        Color32::from_rgb(240, 240, 247)
+        Color32::from_rgb(255, 255, 255)
     } else {
-        Color32::from_rgb(26, 26, 36)
+        Color32::from_rgb(38, 44, 54)
     }
 }
 
@@ -815,7 +815,7 @@ pub fn tab_selected_bg() -> Color32 {
     if is_light() {
         Color32::from_rgba_unmultiplied(120, 90, 210, 52)
     } else {
-        Color32::from_rgba_unmultiplied(96, 76, 170, 160)
+        Color32::from_rgba_unmultiplied(138, 113, 177, 64)
     }
 }
 
@@ -1057,7 +1057,7 @@ pub const SIDEBAR_COMPACT_MIN_W: f32 = 64.0;
 /// Maximum sidebar width.
 pub const SIDEBAR_MAX_W: f32 = 300.0;
 /// Default sidebar width.
-pub const SIDEBAR_W: f32 = 160.0;
+pub const SIDEBAR_W: f32 = 194.0;
 /// Default sidebar width in narrow mode.
 pub const SIDEBAR_COMPACT_W: f32 = 124.0;
 

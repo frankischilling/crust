@@ -383,7 +383,7 @@ impl AnalyticsPanel {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let save_btn = ui
                     .add(
-                        egui::Button::new(RichText::new("💾").font(t::small()))
+                        egui::Button::new(RichText::new("Save").font(t::small()))
                             .fill(t::bg_raised())
                             .stroke(egui::Stroke::new(1.0_f32, t::border_subtle())),
                     )
@@ -394,14 +394,14 @@ impl AnalyticsPanel {
                 }
                 let wipe_btn = ui
                     .add(
-                        egui::Button::new(RichText::new("🗑").font(t::small()))
+                        egui::Button::new(RichText::new("Reset").font(t::small()))
                             .fill(t::bg_raised())
                             .stroke(egui::Stroke::new(1.0_f32, t::border_subtle())),
                     )
-                    .on_hover_text("Reset stats from now");
+                    .on_hover_text("Start counting again for this channel");
                 if wipe_btn.clicked() {
                     self.reset_stats(&channel.id);
-                    self.toast = Some(("Stats reset".to_owned(), Instant::now()));
+                    self.toast = Some((format!("Reset stats for {}", channel.id.display_name()), Instant::now()));
                 }
             });
         });
@@ -574,7 +574,7 @@ impl AnalyticsPanel {
         let Some(stats) = &self.cached else {
             return "No data to save".to_owned();
         };
-        let Some(proj) = directories::ProjectDirs::from("", "", "crust") else {
+        let Some(proj) = crust_core::profile::window_directories() else {
             return "Could not find data dir".to_owned();
         };
         let dir = proj.data_local_dir().join("analytics");
@@ -1001,7 +1001,7 @@ mod tests {
             .shapes
             .iter()
             .find_map(|shape| match &shape.shape {
-                egui::epaint::Shape::Text(text) if text.galley.text() == "🗑" => {
+                egui::epaint::Shape::Text(text) if text.galley.text() == "Reset" => {
                     Some(egui::Rect::from_min_size(text.pos, text.galley.size()).center())
                 }
                 _ => None,

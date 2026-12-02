@@ -398,7 +398,7 @@ const TOOLTIP_BADGE_SIZE: f32 = 72.0;
 const MAX_CACHED_USERNAME_COLORS: usize = 8192;
 const ROW_HEIGHT_CACHE_SLACK: usize = 256;
 /// Row left/right padding (px)
-const ROW_PAD_X: f32 = 6.0;
+const ROW_PAD_X: f32 = 10.0;
 /// Row top/bottom padding (px)
 const ROW_PAD_Y: f32 = 2.0;
 /// Fallback height for rows we have never rendered before.
@@ -611,11 +611,31 @@ impl PausedIndexCache {
         {
             return false;
         }
-        self.snapshot_ids.clear();
-        self.snapshot_ids.extend_from_slice(snapshot_ids);
+        if self.snapshot_ids != snapshot_ids {
+            self.snapshot_ids.clear();
+            self.snapshot_ids.extend_from_slice(snapshot_ids);
+        }
         self.live_ids.clear();
         self.live_ids.extend(messages.iter().map(|message| message.id.0));
-        self.indices = map_snapshot_ids_to_indices(snapshot_ids, &self.live_ids);
+        if snapshot_ids.is_sorted() && self.live_ids.windows(2).all(|pair| pair[0] < pair[1]) {
+            // Appends and front eviction keep both lists ordered. Walk their overlap
+            // once and reuse the index buffer while the reader stays paused.
+            self.indices.clear();
+            let mut live = 0;
+            for &id in snapshot_ids {
+                while live < self.live_ids.len() && self.live_ids[live] < id {
+                    live += 1;
+                }
+                if live == self.live_ids.len() {
+                    break;
+                }
+                if self.live_ids[live] == id {
+                    self.indices.push(live);
+                }
+            }
+        } else {
+            self.indices = map_snapshot_ids_to_indices(snapshot_ids, &self.live_ids);
+        }
         true
     }
 }
@@ -2489,66 +2509,19 @@ impl<'a> MessageList<'a> {
             .data_mut(|d| d.insert_temp(prev_offset_key, output.state.offset.y));
 
         let show_resume_button = scroll_paused || !at_bottom;
-        let resume_btn_rect = if show_resume_button {
-            let btn_label = "Resume scrolling";
-            let estimated_btn_w = (btn_label.chars().count() as f32 * 7.0 + 34.0)
-                .clamp(140.0, (panel_rect.width() - 16.0).max(120.0));
-            let btn_size = egui::vec2(estimated_btn_w, 28.0);
-            let btn_center = egui::pos2(panel_rect.center().x, panel_rect.bottom() - 36.0);
-            let rect = egui::Rect::from_center_size(btn_center, btn_size);
-            Some(clamp_rect_to_panel(rect, panel_rect, 8.0))
-        } else {
-            None
-        };
-
-        if scroll_paused {
-            let raw_text = if paused_new_rows > 0 {
-                format!("Paused - {paused_new_rows} new")
+        if show_resume_button {
+            let label = if scroll_paused && paused_new_rows > 0 {
+                format!("Back to live · {paused_new_rows} new")
             } else {
-                "Paused".to_owned()
+                "Back to live".to_owned()
             };
-            let estimated_badge_w = (raw_text.chars().count() as f32 * 6.8 + 24.0)
-                .clamp(92.0, (panel_rect.width() - 16.0).max(92.0));
-            let badge_size = egui::vec2(estimated_badge_w, 24.0);
-            let paused_rect = if let Some(btn_rect) = resume_btn_rect {
-                let x = btn_rect.center().x - badge_size.x * 0.5;
-                let y = (btn_rect.min.y - 8.0 - badge_size.y).max(panel_rect.top() + 8.0);
-                clamp_rect_to_panel(
-                    egui::Rect::from_min_size(egui::pos2(x, y), badge_size),
-                    panel_rect,
-                    8.0,
-                )
-            } else {
-                clamp_rect_to_panel(
-                    egui::Rect::from_min_size(
-                        panel_rect.left_top() + egui::vec2(8.0, 8.0),
-                        badge_size,
-                    ),
-                    panel_rect,
-                    8.0,
-                )
-            };
-            let painter = ui.painter().with_clip_rect(panel_rect);
-            painter.rect_filled(paused_rect, 6.0, t::alpha(Color32::BLACK, 160));
-            let max_chars = (((paused_rect.width() - 16.0) / 6.8).floor() as usize).max(4);
-            let text = if raw_text.chars().count() > max_chars {
-                let mut trimmed: String =
-                    raw_text.chars().take(max_chars.saturating_sub(1)).collect();
-                trimmed.push_str("...");
-                trimmed
-            } else {
-                raw_text
-            };
-            painter.text(
-                paused_rect.center(),
-                egui::Align2::CENTER_CENTER,
-                text,
-                t::popups_font(),
-                t::text_primary(),
-            );
-        }
-
-        if let Some(btn_rect) = resume_btn_rect {
+            let font = t::popups_font();
+            let galley = ui.painter().layout_no_wrap(label.clone(), font.clone(), t::text_primary());
+            let width = (galley.size().x + 26.0).min((panel_rect.width() - 12.0).max(1.0));
+            let height = (galley.size().y + 10.0).max(26.0);
+            let btn_rect = clamp_rect_to_panel(egui::Rect::from_center_size(
+                egui::pos2(panel_rect.center().x, panel_rect.bottom() - height * 0.5 - 8.0),
+                egui::vec2(width, height)), panel_rect, 4.0);
             let btn_response = ui.interact(
                 btn_rect,
                 self.state_id("resume_scroll_btn"),
@@ -2558,7 +2531,7 @@ impl<'a> MessageList<'a> {
                 egui::WidgetInfo::labeled(
                     egui::WidgetType::Button,
                     ui.is_enabled(),
-                    "Resume scrolling",
+                    &label,
                 )
             });
             let visuals = ui.style().interact(&btn_response);
@@ -2571,15 +2544,15 @@ impl<'a> MessageList<'a> {
             painter.rect(
                 btn_rect,
                 visuals.corner_radius,
-                visuals.weak_bg_fill,
+                t::bg_raised().blend(visuals.weak_bg_fill),
                 stroke,
                 egui::epaint::StrokeKind::Inside,
             );
             painter.text(
                 btn_rect.center(),
                 egui::Align2::CENTER_CENTER,
-                "Resume scrolling",
-                t::popups_font(),
+                label,
+                font,
                 visuals.text_color(),
             );
             if btn_response.clicked() {
@@ -2704,7 +2677,7 @@ impl<'a> MessageList<'a> {
                 // in a ScrollArea means the entire viewport, creating huge gaps.
                 let wrap_width = ui.available_width();
                 ui.allocate_ui_with_layout(
-                    egui::vec2(wrap_width, EMOTE_SIZE),
+                    egui::vec2(wrap_width, ui.fonts(|fonts| fonts.row_height(&t::body()))),
                     egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
                     |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(3.0, 1.0);
@@ -2722,12 +2695,7 @@ impl<'a> MessageList<'a> {
                                     .font(t::timestamps_font()),
                             ));
 
-                            // Separator dot between timestamp and badges/name
-                            ui.add(Label::new(
-                                RichText::new("|")
-                                    .color(t::separator())
-                                    .font(t::timestamps_font()),
-                            ));
+                            ui.add_space(3.0);
                         }
 
                         if let Some(shared) = msg.shared.as_ref() {
@@ -3431,9 +3399,7 @@ impl<'a> MessageList<'a> {
                             ui.add(Label::new(
                                 RichText::new(ts).color(t::timestamp()).font(t::timestamps_font()),
                             ));
-                            ui.add(Label::new(
-                                RichText::new("|").color(t::separator()).font(t::timestamps_font()),
-                            ));
+                            ui.add_space(3.0);
                         }
 
                         if self.can_moderate && msg.channel.is_twitch() {
@@ -3686,6 +3652,18 @@ pub(crate) struct MessageBody<'a> {
     pub hide_link_previews: bool,
 }
 
+fn message_text_run(ui: &mut Ui, text: &str, action: bool) -> Option<egui::Response> {
+    let text = strip_invisible_chars(text);
+    if text.is_empty() {
+        return None;
+    }
+    let mut rich = RichText::new(text);
+    if action {
+        rich = rich.italics().color(t::text_secondary());
+    }
+    Some(ui.add(Label::new(rich).wrap().selectable(true).sense(pointer_click_sense())))
+}
+
 impl MessageBody<'_> {
     pub(crate) fn show(
         &self,
@@ -3722,14 +3700,27 @@ impl MessageBody<'_> {
             return response.clicked();
         }
         let mut clicked = false;
-        for item in crust_core::format::display_spans(spans) {
+        use crust_core::format::DisplaySpan;
+        let mut items = crust_core::format::display_spans(spans).peekable();
+        while let Some(item) = items.next() {
             match item {
+                DisplaySpan::Single(Span::Text { text, .. }) => {
+                    let mut run = std::borrow::Cow::Borrowed(text.as_str());
+                    while let Some(DisplaySpan::Single(Span::Text { text: next, .. })) = items.peek() {
+                        run.to_mut().push_str(next);
+                        items.next();
+                    }
+                    let response = message_text_run(ui, &run, msg.flags.is_action);
+                    if let Some(response) = response {
+                        clicked |= response.clicked();
+                        message_context_menu(&response, &mut *context_menu);
+                    }
+                }
                 crust_core::format::DisplaySpan::Single(span) => {
                     clicked |= self.render_span(
                         ui,
                         span,
                         &msg.channel,
-                        msg.flags.is_action,
                         context_menu,
                     );
                 }
@@ -3754,27 +3745,11 @@ impl MessageBody<'_> {
         ui: &mut Ui,
         span: &Span,
         channel: &ChannelId,
-        is_action: bool,
         context_menu: &mut dyn FnMut(&mut Ui),
     ) -> bool {
         let mut clicked = false;
-        let action_color = t::text_secondary();
         match span {
-            Span::Text { text, .. } => {
-                let cleaned = strip_invisible_chars(text);
-                if cleaned.is_empty() {
-                    return false;
-                }
-                let rt = if is_action {
-                    RichText::new(&*cleaned).italics().color(action_color)
-                } else {
-                    RichText::new(&*cleaned)
-                };
-                let resp = ui.add(Label::new(rt).wrap().selectable(true)
-                    .sense(pointer_click_sense()));
-                clicked = resp.clicked();
-                message_context_menu(&resp, &mut *context_menu);
-            }
+            Span::Text { .. } => unreachable!("text runs are rendered together"),
             Span::Emote {
                 url,
                 url_hd,
@@ -5591,7 +5566,7 @@ mod tests {
             assert!(panel.contains_rect(rect));
             let nodes = &initial.platform_output.accesskit_update.as_ref().unwrap().nodes;
             let (target, node) = nodes.iter()
-                .find(|(_, node)| node.label() == Some("Resume scrolling"))
+                .find(|(_, node)| node.label() == Some("Back to live · 5 new"))
                 .expect("the floating resume control exposes its action name");
             assert_eq!(node.role(), egui::accesskit::Role::Button);
             assert!(node.supports_action(egui::accesskit::Action::Click));
@@ -5642,7 +5617,7 @@ mod tests {
             };
             assert!(activated.platform_output.events.iter().any(|event| matches!(event,
                 egui::output::OutputEvent::Clicked(info) if info.typ == egui::WidgetType::Button
-                    && info.label.as_deref() == Some("Resume scrolling"))), "{activation}");
+                    && info.label.as_deref() == Some("Back to live · 5 new"))), "{activation}");
             assert_eq!(ctx.data(|data| data.get_temp::<bool>(paused)), Some(false), "{activation}");
             assert_eq!(ctx.data(|data| data.get_temp::<bool>(snap)), Some(true), "{activation}");
             assert_eq!(ctx.data(|data| data.get_temp::<bool>(other_paused)), Some(true));
@@ -5788,7 +5763,10 @@ mod tests {
             assert!(text.iter().any(|text| text.galley.text().contains("announcement-end")));
             let first = text.iter().find(|text| text.galley.text().contains("announcement-start")).unwrap();
             let last = text.iter().find(|text| text.galley.text().contains("announcement-end")).unwrap();
-            assert!(last.pos.y > first.pos.y, "long announcement text must wrap below its first line");
+            let first_line = first.galley.rows.iter().find(|row| !row.glyphs.is_empty()).unwrap();
+            let last_line = last.galley.rows.iter().rfind(|row| !row.glyphs.is_empty()).unwrap();
+            assert!(last.pos.y + last_line.rect.top() > first.pos.y + first_line.rect.top(),
+                "long announcement text must wrap below its first line");
             for text in [first, last] {
                 let visible_lines: Vec<_> = text.galley.rows.iter()
                     .filter(|line| line.glyphs.iter().any(|glyph| !glyph.chr.is_whitespace())).collect();
@@ -5945,15 +5923,8 @@ mod tests {
                         .expect("the requested last message is visible")
                         .rect;
                     let message = messages.back().unwrap();
-                    let body_text: HashSet<_> = message
-                        .spans
-                        .iter()
-                        .filter_map(|span| match span {
-                            Span::Text { text, .. } => Some(text.as_str()),
-                            _ => None,
-                        })
-                        .collect();
-                    let body = wrapping_body_rects(&output, &body_text, row);
+                    let body = message.raw_text.strip_suffix("https://example.test/").unwrap();
+                    let body = wrapping_body_rects(&output, &HashSet::from([body]), row);
                     assert!(!body.is_empty());
                     let first_top = body
                         .iter()
@@ -7357,6 +7328,21 @@ mod tests {
     }
 
     #[test]
+    fn paused_indices_match_the_original_snapshot_while_the_backlog_turns_over() {
+        let mut messages = test_buffer(1, 80);
+        let snapshot: Vec<_> = messages.iter().map(|message| message.id.0).collect();
+        let mut cache = PausedIndexCache::default();
+        for id in 81..=170 {
+            cache.refresh(&snapshot, &messages);
+            let live: Vec<_> = messages.iter().map(|message| message.id.0).collect();
+            assert_eq!(cache.indices, map_snapshot_ids_to_indices(&snapshot, &live));
+            let mut next = messages.pop_front().unwrap();
+            next.id = MessageId(id);
+            messages.push_back(next);
+        }
+    }
+
+    #[test]
     #[ignore = "isolated timing comparison"]
     fn perf_paused_message_indices() {
         use std::hint::black_box;
@@ -7397,18 +7383,36 @@ mod tests {
 
         let ctx = egui::Context::default();
         let channels: [ChannelId; 4] = std::array::from_fn(|index| ChannelId::new(format!("loadtest{index}")));
+        let animated = std::env::var_os("CRUST_BENCH_ANIMATED").is_some();
+        let tokenized = std::env::var_os("CRUST_BENCH_TOKENIZED").is_some();
+        let row_kind = if animated { "animated" } else { "text" };
+        let emote_url = "https://example.test/desktop.gif";
+        let emote = crust_core::format::tokenize_with_flags("StudioWave", false, &[], &|code| {
+            Some((code.into(), code.into(), emote_url.into(), "local".into(), None, false))
+        });
         let make_message = |id: u64, channel: &ChannelId| {
             let mut message = test_msg(&format!("viewer{}", id % 1_000), "1", None);
             message.id = MessageId(id);
             message.channel = channel.clone();
             message.raw_text = format!("Message {id}: rendering several channels while reading chat and receiving new messages.");
-            message.spans.push(Span::Text { text: message.raw_text.clone(), is_action: false });
+            if tokenized {
+                message.spans = crust_core::format::tokenize_with_flags(&message.raw_text, false, &[], &|_| None);
+            } else {
+                message.spans.push(Span::Text { text: message.raw_text.clone(), is_action: false });
+            }
+            if animated {
+                message.spans.extend(emote.iter().cloned());
+            }
             message
         };
         let mut messages: [VecDeque<ChatMessage>; 4] = std::array::from_fn(|index| {
             (1..=5_000).map(|id| make_message(id, &channels[index])).collect()
         });
-        let images = UiImageCache::default();
+        let mut images = UiImageCache::default();
+        if animated {
+            images.begin_frame(&ctx);
+            assert!(images.complete(&ctx, emote_url.into(), 2, 1, crate::image_cache::animated_gif_fixture()));
+        }
         let previews = HashMap::new();
         let ignored = HashSet::new();
         let ignored_users = crust_core::ignores::CompiledIgnoredUsers::new(&[]);
@@ -7433,11 +7437,12 @@ mod tests {
                             .max_rect(rect)
                             .layout(egui::Layout::top_down(egui::Align::LEFT)));
                         child.set_clip_rect(rect);
-                        let list = MessageList::new(
+                        let mut list = MessageList::new(
                             &messages[index], &images, &sender, &channels[index], &previews, None,
                             false, 3, false, true, false, true, false,
                             &ignored, &ignored_users, &[], &[], &[], &low_trust,
                         ).with_pane(index as u64 + 1, index == 0);
+                        list.animate_emotes = animated;
                         stats[index] = list.show(&mut child).perf_stats;
                     }
                 });
@@ -7485,7 +7490,7 @@ mod tests {
             }
             elapsed.sort_by(f64::total_cmp);
             rendered.sort_unstable();
-            eprintln!("4 channels x 5000 text rows, {name}, 120 frames: render_ms median={:.3} p95={:.3} max={:.3}; rendered median={} max={}; active={active}; height_misses={misses}",
+            eprintln!("4 channels x 5000 {row_kind} rows, {name}, 120 frames: render_ms median={:.3} p95={:.3} max={:.3}; rendered median={} max={}; active={active}; height_misses={misses}",
                 elapsed[60], elapsed[113], elapsed[119], rendered[60], rendered[119]);
         }
     }

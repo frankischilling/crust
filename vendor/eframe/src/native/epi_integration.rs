@@ -148,6 +148,22 @@ pub fn create_storage_with_file(_file: impl Into<PathBuf>) -> Option<Box<dyn epi
 
 // ----------------------------------------------------------------------------
 
+pub(crate) fn handle_platform_output(
+    state: &mut egui_winit::State,
+    window: &winit::window::Window,
+    output: egui::PlatformOutput,
+) {
+    #[cfg(feature = "accesskit")]
+    let output = {
+        let mut output = output;
+        if let Some(tree) = output.accesskit_update.as_mut().and_then(|update| update.tree.as_mut()) {
+            tree.app_name = state.egui_ctx().data(|data| data.get_temp(egui::Id::new("eframe_app_name")));
+        }
+        output
+    };
+    state.handle_platform_output(window, output);
+}
+
 /// Everything needed to make a winit-based integration for [`epi`].
 ///
 /// Only one instance per app (not one per viewport).
@@ -182,6 +198,8 @@ impl EpiIntegration {
         >,
         #[cfg(feature = "wgpu")] wgpu_render_state: Option<egui_wgpu::RenderState>,
     ) -> Self {
+        #[cfg(feature = "accesskit")]
+        egui_ctx.data_mut(|data| data.insert_temp(egui::Id::new("eframe_app_name"), app_name.to_owned()));
         let frame = epi::Frame {
             info: epi::IntegrationInfo { cpu_usage: None },
             storage,

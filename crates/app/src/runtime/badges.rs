@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
@@ -60,7 +59,7 @@ struct BadgeCacheEntry {
 }
 
 fn badge_cache_path() -> Option<PathBuf> {
-    let dirs = ProjectDirs::from("dev", "crust", "crust")?;
+    let dirs = crust_core::profile::directories()?;
     Some(dirs.cache_dir().join("badges").join("badge_map.json"))
 }
 

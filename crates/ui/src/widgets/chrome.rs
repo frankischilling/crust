@@ -6,6 +6,8 @@ use crate::theme as t;
 pub enum ChromeIcon {
     Join,
     Sidebar,
+    Windows,
+    Shield,
     Tabs,
     Settings,
     Analytics,
@@ -52,6 +54,20 @@ pub fn icon_button(
         t::icon_btn()
     };
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(size, size), Sense::click());
+    finish_icon_button(ui, rect, resp, icon, tooltip, state)
+}
+
+pub(crate) fn close_channel_at(ui: &Ui, rect: egui::Rect, id: egui::Id) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    finish_icon_button(ui, rect, response, ChromeIcon::Close, "Close channel", IconButtonState {
+        compact: true,
+        ..Default::default()
+    })
+}
+
+fn finish_icon_button(
+    ui: &Ui, rect: egui::Rect, resp: Response, icon: ChromeIcon, tooltip: &str, state: IconButtonState,
+) -> Response {
     resp.widget_info(|| match state.toggle_state {
         Some(selected) => {
             egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), selected, tooltip)
@@ -80,7 +96,7 @@ pub fn icon_button(
     } else if state.danger {
         Stroke::new(1.0_f32, t::red().gamma_multiply(0.4))
     } else {
-        Stroke::new(1.0_f32, t::border_subtle().gamma_multiply(0.6))
+        Stroke::NONE
     };
     ui.painter()
         .rect(rect, t::RADIUS_SM, fill, stroke, egui::StrokeKind::Middle);
@@ -95,8 +111,7 @@ pub fn icon_button(
 
 pub fn toolbar_group_frame() -> Frame {
     Frame::new()
-        .fill(t::bg_header())
-        .stroke(Stroke::new(1.0_f32, t::border_subtle()))
+        .fill(Color32::TRANSPARENT)
         .corner_radius(t::RADIUS)
         .inner_margin(Margin::symmetric(6, 3))
 }
@@ -117,6 +132,15 @@ pub fn icon_menu_button<R>(
     egui::InnerResponse::new(contents.map(|contents| contents.inner), response)
 }
 
+pub fn brand_mark(ui: &mut Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), Sense::hover());
+    let points = (0..=28).map(|i| {
+        let angle = 0.48 + (std::f32::consts::TAU - 0.96) * i as f32 / 28.0;
+        rect.center() + egui::Vec2::angled(angle) * size * 0.34
+    }).collect();
+    ui.painter().add(egui::Shape::line(points, Stroke::new(size * 0.19, t::accent())));
+}
+
 pub fn card_frame() -> Frame {
     Frame::new()
         .fill(t::bg_card())
@@ -125,10 +149,142 @@ pub fn card_frame() -> Frame {
         .inner_margin(t::CARD_MARGIN)
 }
 
+pub(crate) fn search_overlay<R>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    bounds: egui::Rect,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let width = bounds.width().clamp(1.0, 660.0);
+    let top = (bounds.height() * 0.13).clamp(4.0, 84.0);
+    let height = (bounds.height() - top).clamp(1.0, 460.0);
+    egui::Area::new(id)
+        .order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(bounds.center().x - width * 0.5, bounds.top() + top))
+        .constrain_to(bounds)
+        .default_width(width)
+        .show(ctx, |ui| {
+            ui.set_width(width);
+            ui.set_max_height(height);
+            card_frame()
+                .fill(t::bg_dialog())
+                .corner_radius(CornerRadius::same(11))
+                .inner_margin(Margin::symmetric(9, 5))
+                .stroke(Stroke::new(1.0_f32, t::border_accent()))
+                .shadow(ui.visuals().popup_shadow)
+                .show(ui, add_contents)
+                .inner
+        })
+}
+
+fn search_row_height(ui: &Ui) -> f32 {
+    (t::body().size + 12.0).max(ui.spacing().interact_size.y).max(28.0)
+}
+
+pub(crate) fn search_bar_row(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui)) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), search_row_height(ui)),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
+            add_contents(ui);
+        },
+    );
+}
+
+pub(crate) fn search_action_width(ui: &Ui, label: &str) -> f32 {
+    let text = ui.painter().layout_no_wrap(label.to_owned(), t::small(), t::text_primary());
+    (text.size().x + ui.spacing().button_padding.x * 2.0).ceil().max(ui.spacing().interact_size.x)
+}
+
+pub(crate) fn search_action(ui: &mut Ui, label: &str, width: f32, selected: bool) -> Response {
+    ui.add_sized(
+        [width, search_row_height(ui) - 4.0],
+        egui::Button::new(RichText::new(label).font(t::small())).selected(selected),
+    )
+}
+
+pub(crate) fn search_close_width(ui: &Ui) -> f32 {
+    if ui.available_width() < (t::body().size * 15.0).max(180.0) {
+        t::icon_btn_sm().max(22.0)
+    } else {
+        search_action_width(ui, "Close")
+    }
+}
+
+pub(crate) fn search_close(ui: &mut Ui, width: f32) -> Response {
+    let compact = width < search_action_width(ui, "Close");
+    let button = search_action(ui, if compact { "×" } else { "Close" }, width, false);
+    if compact {
+        button.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), "Close search"));
+    }
+    button.on_hover_text("Close search (Esc)")
+}
+
+pub(crate) fn search_bar_input(
+    ui: &mut Ui,
+    id: egui::Id,
+    text: &mut String,
+    prompt: &str,
+    width: f32,
+) -> Response {
+    let height = search_row_height(ui);
+    let icon_size = t::icon_btn_sm();
+    let input_width = if width >= icon_size + 52.0 {
+        let (icon, _) = ui.allocate_exact_size(egui::vec2(icon_size, height), Sense::hover());
+        paint_icon(
+            ui,
+            egui::Rect::from_center_size(icon.center(), egui::Vec2::splat(icon_size)),
+            ChromeIcon::Search,
+            IconButtonState::default(),
+        );
+        width - icon_size - ui.spacing().item_spacing.x
+    } else {
+        width
+    };
+    let response = ui.add_sized(
+        [input_width.max(1.0), height],
+        egui::TextEdit::singleline(text)
+            .id(id)
+            .hint_text(prompt)
+            .font(t::body())
+            .margin(Margin::symmetric(3, 4))
+            .desired_width((input_width - 6.0).max(1.0))
+            .frame(false),
+    );
+    ui.ctx().accesskit_node_builder(id, |node| node.set_label(prompt));
+    response
+}
+
+pub(crate) fn focus_search_input(
+    ui: &Ui,
+    response: &Response,
+    text: &str,
+    pending: &mut bool,
+) {
+    if !*pending {
+        return;
+    }
+    // A click that opened the bar can still clear focus outside the clicked button.
+    if ui.is_sizing_pass() || ui.input(|input| input.pointer.any_released()) {
+        ui.ctx().request_repaint();
+        return;
+    }
+    *pending = false;
+    response.request_focus();
+    if let Some(mut editor) = egui::TextEdit::load_state(ui.ctx(), response.id) {
+        editor.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+            egui::text::CCursor::new(0),
+            egui::text::CCursor::new(text.chars().count()),
+        )));
+        egui::TextEdit::store_state(ui.ctx(), response.id, editor);
+    }
+}
+
 pub fn dialog_header(ui: &mut Ui, title: &str, subtitle: Option<&str>) {
     ui.label(
         RichText::new(title)
-            .font(t::body())
+            .font(egui::FontId::proportional((t::body().size + 5.0).min(32.0)))
             .strong()
             .color(t::text_primary()),
     );
@@ -184,6 +340,20 @@ fn paint_icon(ui: &Ui, rect: egui::Rect, icon: ChromeIcon, state: IconButtonStat
                 ],
                 stroke,
             );
+        }
+        ChromeIcon::Windows => {
+            let offset = rect.size() * 0.22;
+            for pane in [egui::Rect::from_min_max(rect.min + egui::vec2(offset.x, 0.0),
+                    rect.max - egui::vec2(0.0, offset.y)),
+                egui::Rect::from_min_max(rect.min + egui::vec2(0.0, offset.y),
+                    rect.max - egui::vec2(offset.x, 0.0))] {
+                painter.rect(pane, 2.0, t::bg_surface(), stroke, egui::StrokeKind::Middle);
+            }
+        }
+        ChromeIcon::Shield => {
+            let p = |x, y| egui::pos2(rect.left() + x * rect.width(), rect.top() + y * rect.height());
+            painter.add(egui::Shape::closed_line(vec![p(0.5, 0.0), p(0.9, 0.16),
+                p(0.85, 0.62), p(0.5, 1.0), p(0.15, 0.62), p(0.1, 0.16)], stroke));
         }
         ChromeIcon::Sidebar => {
             painter.rect_stroke(

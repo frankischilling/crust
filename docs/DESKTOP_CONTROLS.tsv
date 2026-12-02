@@ -1,0 +1,643 @@
+Review area	Source file	Line	Function	Control or entry point	Nearby literal, when present
+App and shared controls	crates/ui/src/app.rs	2356	show_channel_layout_controls	icon_button	—
+App and shared controls	crates/ui/src/app.rs	2359	show_channel_layout_controls	on_disabled_hover_text	—
+App and shared controls	crates/ui/src/app.rs	2363	show_channel_layout_controls	icon_button	Use top tabs for channels
+People and moderation	crates/ui/src/app.rs	2900	render_mod_tools_window	Window::new	Moderation Tools
+People and moderation	crates/ui/src/app.rs	2949	render_mod_tools_window	selectable_label	—
+People and moderation	crates/ui/src/app.rs	2963	render_mod_tools_window	TextEdit::singleline	moderation_filter
+People and moderation	crates/ui/src/app.rs	2965	render_mod_tools_window	hint_text	login or message text
+People and moderation	crates/ui/src/app.rs	2972	render_mod_tools_window	button	Clear
+People and moderation	crates/ui/src/app.rs	3019	render_mod_tools_window	button	—
+People and moderation	crates/ui/src/app.rs	3325	render_automod_tab	button	Allow all
+People and moderation	crates/ui/src/app.rs	3331	render_automod_tab	button	Deny all
+People and moderation	crates/ui/src/app.rs	3388	render_automod_tab	button	—
+People and moderation	crates/ui/src/app.rs	3402	render_automod_tab	button	—
+App and shared controls	crates/ui/src/app.rs	3486	render_low_trust_tab	button	—
+App and shared controls	crates/ui/src/app.rs	3498	render_low_trust_tab	button	—
+App and shared controls	crates/ui/src/app.rs	3512	render_low_trust_tab	button	—
+People and moderation	crates/ui/src/app.rs	3557	render_unban_tab	button	—
+People and moderation	crates/ui/src/app.rs	3565	render_unban_tab	button	Deny all
+People and moderation	crates/ui/src/app.rs	3623	render_unban_tab	TextEdit::singleline	Resolution text (optional)
+People and moderation	crates/ui/src/app.rs	3624	render_unban_tab	hint_text	Resolution text (optional)
+People and moderation	crates/ui/src/app.rs	3629	render_unban_tab	button	—
+People and moderation	crates/ui/src/app.rs	3648	render_unban_tab	button	—
+Whispers and threads	crates/ui/src/app.rs	4108	render_whisper_composer	TextEdit::singleline	—
+Whispers and threads	crates/ui/src/app.rs	4111	render_whisper_composer	hint_text	Whisper to @{partner_login}
+Whispers and threads	crates/ui/src/app.rs	4124	render_whisper_composer	Button::new	Send
+Whispers and threads	crates/ui/src/app.rs	4127	render_whisper_composer	button	Sign in
+Whispers and threads	crates/ui/src/app.rs	4143	render_whisper_composer	on_hover_text	Whispers are limited to 500 characters.
+Whispers and threads	crates/ui/src/app.rs	4150	render_whisper_composer	on_hover_text	—
+Whispers and threads	crates/ui/src/app.rs	4152	render_whisper_composer	small_button	Dismiss
+Whispers and threads	crates/ui/src/app.rs	4154	render_whisper_composer	small_button	Copy text
+Whispers and threads	crates/ui/src/app.rs	4155	render_whisper_composer	on_hover_text	—
+Whispers and threads	crates/ui/src/app.rs	4387	render_whisper_conversation_panel	button	Reply
+Whispers and threads	crates/ui/src/app.rs	4391	render_whisper_conversation_panel	button	Mark read
+Whispers and threads	crates/ui/src/app.rs	4416	render_whisper_conversation_panel	TopBottomPanel::bottom	whisper_footer
+Whispers and threads	crates/ui/src/app.rs	4564	show_whispers_window	Window::new	Whispers
+Whispers and threads	crates/ui/src/app.rs	4601	show_whispers_window	ComboBox::from_id_salt	whisper_thread_selector
+Whispers and threads	crates/ui/src/app.rs	4612	show_whispers_window	selectable_label	—
+Navigation	crates/ui/src/app.rs	7184	show_compact_toolbar	TopBottomPanel::top	status_bar
+Navigation	crates/ui/src/app.rs	7253	show_compact_toolbar	button	+  Join channel
+Navigation	crates/ui/src/app.rs	7254	show_compact_toolbar	on_hover_text	Join a channel
+Navigation	crates/ui/src/app.rs	7256	show_compact_toolbar	icon_button	Join a channel
+Navigation	crates/ui/src/app.rs	7304	show_compact_toolbar	menu_button	⋯
+Navigation	crates/ui/src/app.rs	7305	show_compact_toolbar	button	Chat windows
+Navigation	crates/ui/src/app.rs	7311	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7322	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7333	show_compact_toolbar	button	Settings
+Navigation	crates/ui/src/app.rs	7343	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7364	show_compact_toolbar	Button::new	—
+Navigation	crates/ui/src/app.rs	7374	show_compact_toolbar	Button::new	Use top tabs
+Navigation	crates/ui/src/app.rs	7386	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7398	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7414	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7438	show_compact_toolbar	button	—
+Navigation	crates/ui/src/app.rs	7458	show_compact_toolbar	Button::new	Mod
+Navigation	crates/ui/src/app.rs	7477	show_compact_toolbar	icon_button	—
+Navigation	crates/ui/src/app.rs	7491	show_compact_toolbar	icon_button	—
+Navigation	crates/ui/src/app.rs	7507	show_compact_toolbar	icon_button	—
+Navigation	crates/ui/src/app.rs	7530	show_compact_toolbar	icon_button	—
+Navigation	crates/ui/src/app.rs	7558	show_compact_toolbar	icon_button	—
+Accounts	crates/ui/src/app.rs	7596	show_topbar_account_button	icon_button	—
+Accounts	crates/ui/src/app.rs	7602	show_topbar_account_button	Button::new	Signing in...
+Accounts	crates/ui/src/app.rs	7603	show_topbar_account_button	on_hover_text	—
+Accounts	crates/ui/src/app.rs	7627	show_topbar_account_button	icon_button	—
+Accounts	crates/ui/src/app.rs	7646	show_topbar_account_button	on_hover_text	Account: @{name}
+Accounts	crates/ui/src/app.rs	7749	show_topbar_account_button	icon_button	—
+Accounts	crates/ui/src/app.rs	7766	show_topbar_account_button	Button::new	Log in with a Twitch OAuth token
+Accounts	crates/ui/src/app.rs	7768	show_topbar_account_button	on_hover_text	Log in with a Twitch OAuth token
+Navigation	crates/ui/src/app.rs	8171	show_channel_quick_switch	Window::new	Quick Switch
+Navigation	crates/ui/src/app.rs	8182	show_channel_quick_switch	TextEdit::singleline	—
+Navigation	crates/ui/src/app.rs	8185	show_channel_quick_switch	hint_text	—
+Navigation	crates/ui/src/app.rs	8279	show_channel_quick_switch	on_hover_text	—
+Diagnostics	crates/ui/src/app.rs	10341	update_ui	TopBottomPanel::top	channel_tabs
+Diagnostics	crates/ui/src/app.rs	10464	update_ui	on_hover_text	—
+Diagnostics	crates/ui/src/app.rs	10531	update_ui	context_menu	—
+Diagnostics	crates/ui/src/app.rs	10533	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10543	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10552	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10581	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10591	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10606	update_ui	checkbox	—
+Diagnostics	crates/ui/src/app.rs	10625	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10644	update_ui	menu_button	—
+Diagnostics	crates/ui/src/app.rs	10666	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10670	update_ui	on_hover_text	—
+Diagnostics	crates/ui/src/app.rs	10679	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10683	update_ui	on_hover_text	—
+Diagnostics	crates/ui/src/app.rs	10698	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10730	update_ui	SidePanel::left	channel_list
+Diagnostics	crates/ui/src/app.rs	10757	update_ui	Button::new	Switch channel
+Diagnostics	crates/ui/src/app.rs	10758	update_ui	on_hover_text	Search channels, windows and whispers
+Diagnostics	crates/ui/src/app.rs	10788	update_ui	TopBottomPanel::bottom	sidebar_hidden_footer
+Diagnostics	crates/ui/src/app.rs	10839	update_ui	menu_button	—
+Diagnostics	crates/ui/src/app.rs	10862	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10869	update_ui	on_hover_text	—
+Diagnostics	crates/ui/src/app.rs	10878	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	10882	update_ui	on_hover_text	—
+Diagnostics	crates/ui/src/app.rs	10897	update_ui	button	—
+Diagnostics	crates/ui/src/app.rs	11032	update_ui	SidePanel::right	analytics_panel
+Diagnostics	crates/ui/src/app.rs	11657	update_ui	TopBottomPanel::bottom	chat_input_panel
+Diagnostics	crates/ui/src/app.rs	11865	update_ui	button	Join channel
+Diagnostics	crates/ui/src/app.rs	11891	update_ui	Area::new	split_drop_zone
+Diagnostics	crates/ui/src/app.rs	11948	update_ui	Area::new	event_toast
+Windows	crates/ui/src/detached_chats.rs	87	viewport_builder	ViewportBuilder::default	—
+Windows	crates/ui/src/detached_chats.rs	432	show_chat_window_manager	Window::new	Chat windows
+Windows	crates/ui/src/detached_chats.rs	458	show_chat_window_manager	button	—
+Windows	crates/ui/src/detached_chats.rs	481	show_chat_window_manager	checkbox	—
+Windows	crates/ui/src/detached_chats.rs	487	show_chat_window_manager	button	Show tab
+Windows	crates/ui/src/detached_chats.rs	491	show_chat_window_manager	button	Reset position
+Windows	crates/ui/src/detached_chats.rs	514	show_chat_window_manager	button	Close window
+Windows	crates/ui/src/detached_chats.rs	522	show_chat_window_manager	Slider::new	—
+Windows	crates/ui/src/detached_chats.rs	546	show_chat_window_manager	Button::new	Reopen {}
+Windows	crates/ui/src/detached_chats.rs	589	show_detached_chats	show_viewport_immediate	—
+Windows	crates/ui/src/detached_chats.rs	623	show_detached_chats	Window::new	detached_chat_fallback
+Windows	crates/ui/src/detached_chats.rs	850	render_detached_chat	button	Click-through
+Windows	crates/ui/src/detached_chats.rs	851	render_detached_chat	on_hover_text	Restore interaction from Chat windows in the main window.
+Windows	crates/ui/src/detached_chats.rs	859	render_detached_chat	button	Chat windows
+Search	crates/ui/src/pane_filters.rs	64	show	Window::new	Filters for {}
+Search	crates/ui/src/pane_filters.rs	77	show	checkbox	Use all enabled filters
+Search	crates/ui/src/pane_filters.rs	143	show	checkbox	{name} (not found)
+Search	crates/ui/src/pane_filters.rs	153	show	button	Edit saved filters
+Diagnostics	crates/ui/src/perf.rs	133	show	Window::new	Performance
+Accounts	crates/ui/src/widgets/account_switcher.rs	54	show	button	—
+Accounts	crates/ui/src/widgets/account_switcher.rs	63	show	Window::new	Accounts
+Accounts	crates/ui/src/widgets/account_switcher.rs	90	show	selectable_label	—
+Accounts	crates/ui/src/widgets/account_switcher.rs	113	show	on_hover_text	—
+Accounts	crates/ui/src/widgets/account_switcher.rs	124	show	button	—
+Accounts	crates/ui/src/widgets/account_switcher.rs	127	show	on_hover_text	Remove @{} from Crust
+Accounts	crates/ui/src/widgets/account_switcher.rs	146	show	button	Add account
+Accounts	crates/ui/src/widgets/account_switcher.rs	154	show	button	Close
+Diagnostics	crates/ui/src/widgets/analytics.rs	386	show	Button::new	Save
+Diagnostics	crates/ui/src/widgets/analytics.rs	390	show	on_hover_text	Save snapshot to file
+Diagnostics	crates/ui/src/widgets/analytics.rs	397	show	Button::new	Reset
+Diagnostics	crates/ui/src/widgets/analytics.rs	401	show	on_hover_text	Start counting again for this channel
+Diagnostics	crates/ui/src/widgets/analytics.rs	439	show	ComboBox::from_id_salt	analytics_window
+Diagnostics	crates/ui/src/widgets/analytics.rs	449	show	selectable_value	—
+Diagnostics	crates/ui/src/widgets/analytics.rs	462	show	Button::new	—
+Diagnostics	crates/ui/src/widgets/analytics.rs	498	show	ComboBox::from_id_salt	analytics_tab
+Diagnostics	crates/ui/src/widgets/analytics.rs	503	show	selectable_value	—
+Diagnostics	crates/ui/src/widgets/analytics.rs	511	show	Button::new	—
+Diagnostics	crates/ui/src/widgets/analytics.rs	811	stat_row	on_hover_text	—
+Diagnostics	crates/ui/src/widgets/analytics.rs	818	stat_row	on_hover_text	—
+Navigation	crates/ui/src/widgets/channel_list.rs	334	pinned_row	on_hover_text	—
+Navigation	crates/ui/src/widgets/channel_list.rs	551	show_with_style	context_menu	—
+Navigation	crates/ui/src/widgets/channel_list.rs	553	show_with_style	button	—
+Navigation	crates/ui/src/widgets/channel_list.rs	568	show_with_style	button	—
+Navigation	crates/ui/src/widgets/channel_list.rs	600	show_with_style	button	Open in Streamlink
+Navigation	crates/ui/src/widgets/channel_list.rs	607	show_with_style	button	Open in player
+Navigation	crates/ui/src/widgets/channel_list.rs	622	show_with_style	checkbox	—
+Navigation	crates/ui/src/widgets/channel_list.rs	641	show_with_style	button	Remove channel
+Navigation	crates/ui/src/widgets/channel_list.rs	717	show_with_style	on_hover_text	—
+Composer	crates/ui/src/widgets/chat_input.rs	736	show_character_counter	on_hover_text	—
+Composer	crates/ui/src/widgets/chat_input.rs	1295	show	icon_button	—
+Composer	crates/ui/src/widgets/chat_input.rs	1324	show	on_hover_text	—
+Composer	crates/ui/src/widgets/chat_input.rs	1337	show	on_hover_text	—
+Composer	crates/ui/src/widgets/chat_input.rs	1498	show	TextEdit::multiline	—
+Composer	crates/ui/src/widgets/chat_input.rs	1504	show	hint_text	—
+Composer	crates/ui/src/widgets/chat_input.rs	1918	show	icon_button	—
+Composer	crates/ui/src/widgets/chat_input.rs	1938	show	Button::new	Send
+Composer	crates/ui/src/widgets/chat_input.rs	1942	show	on_hover_text	Twitch messages are limited to 500 characters
+Composer	crates/ui/src/widgets/chat_input.rs	1944	show	on_hover_text	Kick chat is read only
+Composer	crates/ui/src/widgets/chat_input.rs	1946	show	on_hover_text	Anonymous mode can run slash commands only
+Composer	crates/ui/src/widgets/chat_input.rs	2115	show	context_menu	—
+Composer	crates/ui/src/widgets/chat_input.rs	2119	show	Button::new	Cut
+Composer	crates/ui/src/widgets/chat_input.rs	2130	show	Button::new	Copy
+Composer	crates/ui/src/widgets/chat_input.rs	2138	show	button	Paste
+Composer	crates/ui/src/widgets/chat_input.rs	2158	show	Button::new	Select all
+Composer	crates/ui/src/widgets/chat_input.rs	2177	show	button	—
+Composer	crates/ui/src/widgets/chat_input.rs	2186	show	Button::new	Send now
+Composer	crates/ui/src/widgets/chat_input.rs	2196	show	Button::new	Copy input
+Composer	crates/ui/src/widgets/chat_input.rs	2207	show	Button::new	Clear input
+Composer	crates/ui/src/widgets/chat_input.rs	2216	show	button	Insert /help
+Composer	crates/ui/src/widgets/chat_input.rs	2238	show	button	—
+Composer	crates/ui/src/widgets/chat_input.rs	2246	show	button	—
+Search	crates/ui/src/widgets/chat_input.rs	2418	show_input_history_search	Window::new	Search input history
+Search	crates/ui/src/widgets/chat_input.rs	2430	show_input_history_search	TextEdit::singleline	Search sent messages...
+Search	crates/ui/src/widgets/chat_input.rs	2432	show_input_history_search	hint_text	Search sent messages...
+Search	crates/ui/src/widgets/chat_input.rs	2478	show_input_history_search	Button::new	Older
+Search	crates/ui/src/widgets/chat_input.rs	2479	show_input_history_search	on_hover_text	—
+Search	crates/ui/src/widgets/chat_input.rs	2490	show_input_history_search	Button::new	Newer
+Search	crates/ui/src/widgets/chat_input.rs	2491	show_input_history_search	on_hover_text	—
+Search	crates/ui/src/widgets/chat_input.rs	2502	show_input_history_search	Button::new	Use message
+Search	crates/ui/src/widgets/chat_input.rs	2504	show_input_history_search	button	Cancel
+Composer	crates/ui/src/widgets/chat_input.rs	2699	show_completion_popup	Area::new	—
+App and shared controls	crates/ui/src/widgets/chrome.rs	45	icon_button	icon_button	—
+App and shared controls	crates/ui/src/widgets/chrome.rs	109	finish_icon_button	on_hover_text	—
+App and shared controls	crates/ui/src/widgets/chrome.rs	129	icon_menu_button	icon_button	—
+Search	crates/ui/src/widgets/chrome.rs	161	search_overlay	Area::new	—
+Search	crates/ui/src/widgets/chrome.rs	203	search_action	Button::new	—
+Search	crates/ui/src/widgets/chrome.rs	221	search_close	on_hover_text	Close search (Esc)
+Search	crates/ui/src/widgets/chrome.rs	247	search_bar_input	TextEdit::singleline	—
+Search	crates/ui/src/widgets/chrome.rs	249	search_bar_input	hint_text	—
+Recovery	crates/ui/src/widgets/crash_viewer.rs	125	show	Window::new	Crash reports
+Recovery	crates/ui/src/widgets/crash_viewer.rs	138	show	TopBottomPanel::bottom	crash_report_actions
+Recovery	crates/ui/src/widgets/crash_viewer.rs	145	show	on_hover_text	—
+Recovery	crates/ui/src/widgets/crash_viewer.rs	149	show	button	Close
+Recovery	crates/ui/src/widgets/crash_viewer.rs	150	show	menu_button	More
+Recovery	crates/ui/src/widgets/crash_viewer.rs	151	show	button	Open crash folder
+Recovery	crates/ui/src/widgets/crash_viewer.rs	157	show	Button::new	Restart Crust
+Recovery	crates/ui/src/widgets/crash_viewer.rs	158	show	on_hover_text	Save the current layout and chat history, then restart.
+Recovery	crates/ui/src/widgets/crash_viewer.rs	164	show	button	Dismiss all
+Recovery	crates/ui/src/widgets/crash_viewer.rs	165	show	on_hover_text	Delete recovered report files. Files that cannot be deleted stay in this list.
+Recovery	crates/ui/src/widgets/crash_viewer.rs	171	show	on_hover_text	Report actions
+Recovery	crates/ui/src/widgets/crash_viewer.rs	217	show	on_hover_text	—
+Recovery	crates/ui/src/widgets/crash_viewer.rs	219	show	button	Hide details
+Recovery	crates/ui/src/widgets/crash_viewer.rs	222	show	button	Delete
+Recovery	crates/ui/src/widgets/crash_viewer.rs	235	show	button	Copy to clipboard
+Recovery	crates/ui/src/widgets/crash_viewer.rs	239	show	button	Show file on disk
+Recovery	crates/ui/src/widgets/crash_viewer.rs	251	show	TextEdit::multiline	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	642	show	Window::new	Emotes
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	656	show	TextEdit::singleline	Search emotes...
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	658	show	hint_text	Search emotes...
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	676	show	selectable_label	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	687	show	selectable_label	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	698	show	selectable_label	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	712	show	selectable_label	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	725	show	ComboBox::from_id_salt	emote_picker_order
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	729	show	selectable_value	Default order
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	731	show	selectable_value	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	739	show	on_hover_text	Prefer a provider after search matches and favorites.
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	821	show	context_menu	—
+Media and transcript	crates/ui/src/widgets/emote_picker.rs	827	show	button	—
+Settings	crates/ui/src/widgets/filter_editor.rs	137	show	Window::new	Expression editor
+Settings	crates/ui/src/widgets/filter_editor.rs	182	show	Button::new	Save
+Settings	crates/ui/src/widgets/filter_editor.rs	183	show	on_disabled_hover_text	Fix the expression error before saving
+Settings	crates/ui/src/widgets/filter_editor.rs	188	show	button	Cancel
+Settings	crates/ui/src/widgets/filter_editor.rs	205	show	on_hover_text	—
+Settings	crates/ui/src/widgets/filter_editor.rs	270	render_editor_column	TextEdit::multiline	—
+Settings	crates/ui/src/widgets/filter_editor.rs	275	render_editor_column	hint_text	—
+Settings	crates/ui/src/widgets/filter_editor.rs	400	chip_button	Button::new	—
+Settings	crates/ui/src/widgets/filter_editor.rs	407	chip_button	on_hover_text	Insert `{label}` at cursor
+Settings	crates/ui/src/widgets/filter_editor.rs	521	render_pattern_editor	ComboBox::from_id_salt	rule_match_mode
+Settings	crates/ui/src/widgets/filter_editor.rs	529	render_pattern_editor	selectable_value	Text
+Settings	crates/ui/src/widgets/filter_editor.rs	530	render_pattern_editor	selectable_value	Regex
+Settings	crates/ui/src/widgets/filter_editor.rs	531	render_pattern_editor	selectable_value	Expression
+Settings	crates/ui/src/widgets/filter_editor.rs	533	render_pattern_editor	button	Advanced editor
+Settings	crates/ui/src/widgets/filter_editor.rs	537	render_pattern_editor	TextEdit::singleline	rule_pattern
+Settings	crates/ui/src/widgets/filter_editor.rs	540	render_pattern_editor	hint_text	—
+Search	crates/ui/src/widgets/global_search.rs	368	render_input	on_hover_text	Clear the search query
+App and shared controls	crates/ui/src/widgets/hype_train_banner.rs	158	show_raid_banner	icon_button	—
+Media and transcript	crates/ui/src/widgets/info_bars.rs	42	show_channel_info_bars	TopBottomPanel::top	stream_info_bar
+Media and transcript	crates/ui/src/widgets/info_bars.rs	114	show_channel_info_bars	TopBottomPanel::top	stream_info_bar
+Media and transcript	crates/ui/src/widgets/info_bars.rs	340	show_channel_info_bars	TopBottomPanel::top	room_state_bar
+Media and transcript	crates/ui/src/widgets/info_bars.rs	398	show_channel_info_bars	TopBottomPanel::top	pinned_message_bar
+Media and transcript	crates/ui/src/widgets/info_bars.rs	455	points_pill	on_hover_text	Channel points balance: {balance}
+Diagnostics	crates/ui/src/widgets/irc_status.rs	328	show	Window::new	IRC status
+Diagnostics	crates/ui/src/widgets/irc_status.rs	351	show	ComboBox::from_id_salt	irc_status_server_select
+Diagnostics	crates/ui/src/widgets/irc_status.rs	360	show	selectable_value	—
+Diagnostics	crates/ui/src/widgets/irc_status.rs	1371	show_user_inspect	ComboBox::from_id_salt	irc_status_whois_select
+Diagnostics	crates/ui/src/widgets/irc_status.rs	1380	show_user_inspect	selectable_value	—
+Navigation	crates/ui/src/widgets/join_dialog.rs	71	show	Window::new	Join Channel
+Navigation	crates/ui/src/widgets/join_dialog.rs	89	show	TextEdit::singleline	—
+Navigation	crates/ui/src/widgets/join_dialog.rs	91	show	hint_text	—
+Navigation	crates/ui/src/widgets/join_dialog.rs	105	show	Button::new	Join
+Navigation	crates/ui/src/widgets/join_dialog.rs	118	show	button	Cancel
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	143	show_with_fonts	button	—
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	144	show_with_fonts	on_hover_text	Refresh live channels
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	440	row	context_menu	—
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	449	row	button	—
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	456	row	button	Copy login
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	463	row	button	Copy channel URL
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	471	row	button	Open in Streamlink
+Mentions and live rooms	crates/ui/src/widgets/live_feed.rs	478	row	button	Open in player
+Diagnostics	crates/ui/src/widgets/loading_screen.rs	171	show	TopBottomPanel::top	startup_status
+Diagnostics	crates/ui/src/widgets/loading_screen.rs	177	show	small_button	Hide
+Diagnostics	crates/ui/src/widgets/loading_screen.rs	177	show	on_hover_text	Hide startup status. Loading continues.
+Diagnostics	crates/ui/src/widgets/loading_screen.rs	184	show	on_hover_text	—
+Accounts	crates/ui/src/widgets/login_dialog.rs	159	show	Window::new	Accounts
+Accounts	crates/ui/src/widgets/login_dialog.rs	230	show	TextEdit::singleline	oauth:abc123...
+Accounts	crates/ui/src/widgets/login_dialog.rs	232	show	hint_text	oauth:abc123...
+Accounts	crates/ui/src/widgets/login_dialog.rs	252	show	Button::new	Add account
+Accounts	crates/ui/src/widgets/login_dialog.rs	269	show	Button::new	Cancel
+Accounts	crates/ui/src/widgets/login_dialog.rs	312	show	Button::new	Add account
+Accounts	crates/ui/src/widgets/login_dialog.rs	316	show	on_hover_text	Add another Twitch account
+Accounts	crates/ui/src/widgets/login_dialog.rs	335	show	Button::new	Close
+Accounts	crates/ui/src/widgets/login_dialog.rs	464	draw_account_row	Button::new	Sign out
+Accounts	crates/ui/src/widgets/login_dialog.rs	466	draw_account_row	on_hover_text	Disconnect and resume as anonymous viewer
+Accounts	crates/ui/src/widgets/login_dialog.rs	475	draw_account_row	Button::new	Switch
+Accounts	crates/ui/src/widgets/login_dialog.rs	477	draw_account_row	on_hover_text	Switch active account to {acc_name}
+Accounts	crates/ui/src/widgets/login_dialog.rs	491	draw_account_row	Button::new	Use at startup
+Accounts	crates/ui/src/widgets/login_dialog.rs	494	draw_account_row	on_hover_text	—
+Accounts	crates/ui/src/widgets/login_dialog.rs	505	draw_account_row	button	Remove
+Accounts	crates/ui/src/widgets/login_dialog.rs	506	draw_account_row	on_hover_text	Remove {acc_name} from saved accounts
+Accounts	crates/ui/src/widgets/login_dialog.rs	520	draw_account_row	button	Cancel
+Accounts	crates/ui/src/widgets/login_dialog.rs	524	draw_account_row	button	Remove account
+Mentions and live rooms	crates/ui/src/widgets/mentions.rs	496	render_row	context_menu	—
+Mentions and live rooms	crates/ui/src/widgets/mentions.rs	527	render_row	context_menu	—
+Mentions and live rooms	crates/ui/src/widgets/mentions.rs	550	mention_context_menu	button	Copy message
+Mentions and live rooms	crates/ui/src/widgets/mentions.rs	554	mention_context_menu	button	Open in channel
+Media and transcript	crates/ui/src/widgets/message_list/preview.rs	176	show	context_menu	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	1866	render_reply_preview	context_menu	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	1958	show_message_context_menu	button	Open thread
+Media and transcript	crates/ui/src/widgets/message_list.rs	1966	show_message_context_menu	button	Reply
+Media and transcript	crates/ui/src/widgets/message_list.rs	1978	show_message_context_menu	Button::new	Reply
+Media and transcript	crates/ui/src/widgets/message_list.rs	1979	show_message_context_menu	on_hover_text	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	1984	show_message_context_menu	button	Copy message text
+Media and transcript	crates/ui/src/widgets/message_list.rs	1989	show_message_context_menu	button	Copy message ID
+Media and transcript	crates/ui/src/widgets/message_list.rs	1997	show_message_context_menu	button	Copy username
+Media and transcript	crates/ui/src/widgets/message_list.rs	2002	show_message_context_menu	button	Open user card
+Media and transcript	crates/ui/src/widgets/message_list.rs	2028	show_message_context_menu	button	Copy custom reward ID
+Media and transcript	crates/ui/src/widgets/message_list.rs	2048	show_message_context_menu	button	Copy reward title
+Media and transcript	crates/ui/src/widgets/message_list.rs	2058	show_message_context_menu	button	Copy reward ID
+Media and transcript	crates/ui/src/widgets/message_list.rs	2069	show_message_context_menu	button	Copy redemption ID
+Media and transcript	crates/ui/src/widgets/message_list.rs	2085	show_message_context_menu	button	Quick: Delete
+Media and transcript	crates/ui/src/widgets/message_list.rs	2093	show_message_context_menu	Button::new	Quick: Delete
+Media and transcript	crates/ui/src/widgets/message_list.rs	2097	show_message_context_menu	button	Quick: Timeout 10m
+Media and transcript	crates/ui/src/widgets/message_list.rs	2107	show_message_context_menu	button	Quick: Ban
+Media and transcript	crates/ui/src/widgets/message_list.rs	2116	show_message_context_menu	button	Quick: Warn
+Media and transcript	crates/ui/src/widgets/message_list.rs	2126	show_message_context_menu	Button::new	Quick: Timeout 10m
+Media and transcript	crates/ui/src/widgets/message_list.rs	2127	show_message_context_menu	Button::new	Quick: Ban
+Media and transcript	crates/ui/src/widgets/message_list.rs	2128	show_message_context_menu	Button::new	Quick: Warn
+Media and transcript	crates/ui/src/widgets/message_list.rs	2134	show_message_context_menu	button	Delete message
+Media and transcript	crates/ui/src/widgets/message_list.rs	2145	show_message_context_menu	Button::new	Delete message
+Media and transcript	crates/ui/src/widgets/message_list.rs	2146	show_message_context_menu	on_hover_text	Cannot delete this message yet (missing message id)
+Media and transcript	crates/ui/src/widgets/message_list.rs	2150	show_message_context_menu	menu_button	Timeouts
+Media and transcript	crates/ui/src/widgets/message_list.rs	2152	show_message_context_menu	button	Timeout {label}
+Media and transcript	crates/ui/src/widgets/message_list.rs	2165	show_message_context_menu	menu_button	Low trust
+Media and transcript	crates/ui/src/widgets/message_list.rs	2166	show_message_context_menu	button	Monitor
+Media and transcript	crates/ui/src/widgets/message_list.rs	2175	show_message_context_menu	button	Restrict
+Media and transcript	crates/ui/src/widgets/message_list.rs	2184	show_message_context_menu	button	Unmonitor
+Media and transcript	crates/ui/src/widgets/message_list.rs	2192	show_message_context_menu	button	Unrestrict
+Media and transcript	crates/ui/src/widgets/message_list.rs	2203	show_message_context_menu	menu_button	Presets
+Media and transcript	crates/ui/src/widgets/message_list.rs	2205	show_message_context_menu	button	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	2221	show_message_context_menu	button	Ban user
+Media and transcript	crates/ui/src/widgets/message_list.rs	2231	show_message_context_menu	button	Unban user
+Media and transcript	crates/ui/src/widgets/message_list.rs	2240	show_message_context_menu	button	Hide user's messages locally
+Media and transcript	crates/ui/src/widgets/message_list.rs	2248	show_message_context_menu	Button::new	Timeouts
+Media and transcript	crates/ui/src/widgets/message_list.rs	2249	show_message_context_menu	Button::new	Ban user
+Media and transcript	crates/ui/src/widgets/message_list.rs	2250	show_message_context_menu	Button::new	Unban user
+Media and transcript	crates/ui/src/widgets/message_list.rs	2258	show_message_context_menu	button	Open mod view
+Media and transcript	crates/ui/src/widgets/message_list.rs	2264	show_message_context_menu	button	Open in-app moderation tools
+Media and transcript	crates/ui/src/widgets/message_list.rs	2270	show_message_context_menu	button	Refresh in-app unban requests
+Media and transcript	crates/ui/src/widgets/message_list.rs	2279	show_message_context_menu	button	Open AutoMod queue
+Media and transcript	crates/ui/src/widgets/message_list.rs	2287	show_message_context_menu	button	Open unban requests
+Media and transcript	crates/ui/src/widgets/message_list.rs	2295	show_message_context_menu	button	Open user logs (IVR)
+Media and transcript	crates/ui/src/widgets/message_list.rs	2306	show_message_context_menu	button	Open reward queue
+Media and transcript	crates/ui/src/widgets/message_list.rs	2335	show_message_context_menu	button	Mark fulfilled
+Media and transcript	crates/ui/src/widgets/message_list.rs	2349	show_message_context_menu	button	Reject redemption
+Media and transcript	crates/ui/src/widgets/message_list.rs	2368	show_message_context_menu	Button::new	Mark fulfilled
+Media and transcript	crates/ui/src/widgets/message_list.rs	2369	show_message_context_menu	on_hover_text	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	2370	show_message_context_menu	Button::new	Reject redemption
+Media and transcript	crates/ui/src/widgets/message_list.rs	2371	show_message_context_menu	on_hover_text	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	2793	render_message	context_menu	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	2840	render_message	on_hover_text	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	3193	render_system_event	on_hover_text	Channel points cost
+Media and transcript	crates/ui/src/widgets/message_list.rs	3216	render_system_event	small_button	Approve
+Media and transcript	crates/ui/src/widgets/message_list.rs	3234	render_system_event	small_button	Reject
+Media and transcript	crates/ui/src/widgets/message_list.rs	3462	render_suspicious_user_message	on_hover_text	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	3523	render_suspicious_user_message	context_menu	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	3642	message_context_menu	context_menu	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	3880	render_span	context_menu	—
+Media and transcript	crates/ui/src/widgets/message_list.rs	3908	render_span	context_menu	—
+Search	crates/ui/src/widgets/message_search.rs	230	show_message_search_bar	on_hover_text	Search by sender or regular expression
+Search	crates/ui/src/widgets/message_search.rs	255	show_message_search_bar	button	Clear
+Search	crates/ui/src/widgets/message_search.rs	255	show_message_search_bar	on_hover_text	Clear the query and filters
+Search	crates/ui/src/widgets/message_search.rs	259	show_message_search_bar	Button::new	Search earlier messages saved on this computer
+Search	crates/ui/src/widgets/message_search.rs	260	show_message_search_bar	on_hover_text	Search earlier messages saved on this computer
+Search	crates/ui/src/widgets/message_search.rs	270	show_message_search_bar	on_hover_text	—
+Search	crates/ui/src/widgets/message_search.rs	300	search_field	TextEdit::singleline	—
+Search	crates/ui/src/widgets/message_search.rs	300	search_field	hint_text	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	84	show_plugin_windows	Window::new	plugin_window
+Plugins	crates/ui/src/widgets/plugin_ui.rs	643	render_action_widget	Button::new	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	705	render_text_input	TextEdit::multiline	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	707	render_text_input	TextEdit::singleline	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	713	render_text_input	hint_text	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	765	render_bool_input	checkbox	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	797	render_radio_group	radio_value	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	828	render_select	ComboBox::from_id_salt	plugin_select
+Plugins	crates/ui/src/widgets/plugin_ui.rs	840	render_select	selectable_value	—
+Plugins	crates/ui/src/widgets/plugin_ui.rs	873	render_slider	Slider::new	—
+Whispers and threads	crates/ui/src/widgets/reply_thread.rs	593	show	Window::new	Thread in #{}
+Whispers and threads	crates/ui/src/widgets/reply_thread.rs	604	show	TopBottomPanel::bottom	composer
+Whispers and threads	crates/ui/src/widgets/reply_thread.rs	636	show	checkbox	Subscribe to thread
+Whispers and threads	crates/ui/src/widgets/reply_thread.rs	637	show	on_hover_text	Highlight new replies for this account while Crust is open.
+Whispers and threads	crates/ui/src/widgets/reply_thread.rs	652	show	on_hover_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	334	render_hotkeys_section	button	Reset all to defaults
+Settings	crates/ui/src/widgets/settings_page.rs	390	render_hotkeys_section	button	—
+Settings	crates/ui/src/widgets/settings_page.rs	418	render_hotkeys_section	button	Clear
+Settings	crates/ui/src/widgets/settings_page.rs	419	render_hotkeys_section	on_hover_text	Unbind this shortcut
+Settings	crates/ui/src/widgets/settings_page.rs	428	render_hotkeys_section	button	Reset
+Settings	crates/ui/src/widgets/settings_page.rs	429	render_hotkeys_section	on_hover_text	Restore the default binding
+Settings	crates/ui/src/widgets/settings_page.rs	549	render_notifications_section	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	558	render_notifications_section	button	Test gifted sub alert
+Settings	crates/ui/src/widgets/settings_page.rs	599	render_notifications_section	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	600	render_notifications_section	on_hover_text	Enable {} sound
+Settings	crates/ui/src/widgets/settings_page.rs	613	render_notifications_section	button	Preview
+Settings	crates/ui/src/widgets/settings_page.rs	614	render_notifications_section	on_hover_text	Play this sound once, ignoring streamer mode
+Settings	crates/ui/src/widgets/settings_page.rs	621	render_notifications_section	button	Clear file
+Settings	crates/ui/src/widgets/settings_page.rs	622	render_notifications_section	on_hover_text	Revert to the built-in default ping
+Settings	crates/ui/src/widgets/settings_page.rs	635	render_notifications_section	TextEdit::singleline	Absolute path to a WAV/MP3/OGG/FLAC file (empty = default)
+Settings	crates/ui/src/widgets/settings_page.rs	637	render_notifications_section	hint_text	Absolute path to a WAV/MP3/OGG/FLAC file (empty = default)
+Settings	crates/ui/src/widgets/settings_page.rs	652	render_notifications_section	Slider::new	—
+Settings	crates/ui/src/widgets/settings_page.rs	708	render_commands_section	checkbox	Enabled
+Settings	crates/ui/src/widgets/settings_page.rs	713	render_commands_section	TextEdit::singleline	hi
+Settings	crates/ui/src/widgets/settings_page.rs	715	render_commands_section	hint_text	hi
+Settings	crates/ui/src/widgets/settings_page.rs	720	render_commands_section	TextEdit::singleline	/me says hi {1} {2+}
+Settings	crates/ui/src/widgets/settings_page.rs	722	render_commands_section	hint_text	/me says hi {1} {2+}
+Settings	crates/ui/src/widgets/settings_page.rs	740	render_commands_section	on_hover_text	Sample input: {preview_input}
+Settings	crates/ui/src/widgets/settings_page.rs	744	render_commands_section	button	Remove alias
+Settings	crates/ui/src/widgets/settings_page.rs	758	render_commands_section	button	+ Add alias
+Settings	crates/ui/src/widgets/settings_page.rs	867	render_rule_actions	Button::new	Move up
+Settings	crates/ui/src/widgets/settings_page.rs	873	render_rule_actions	Button::new	Move down
+Settings	crates/ui/src/widgets/settings_page.rs	878	render_rule_actions	button	Duplicate
+Settings	crates/ui/src/widgets/settings_page.rs	881	render_rule_actions	button	Remove
+Settings	crates/ui/src/widgets/settings_page.rs	1019	render_settings_search	TextEdit::singleline	Find a setting
+Settings	crates/ui/src/widgets/settings_page.rs	1021	render_settings_search	hint_text	Find a setting
+Settings	crates/ui/src/widgets/settings_page.rs	1024	render_settings_search	on_hover_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	1028	render_settings_search	button	Clear
+Settings	crates/ui/src/widgets/settings_page.rs	1090	render_sections_nav	ComboBox::from_id_salt	settings_section_combo
+Settings	crates/ui/src/widgets/settings_page.rs	1100	render_sections_nav	selectable_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1121	render_sections_nav	on_hover_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	1166	render_settings_content	selectable_value	Dark
+Settings	crates/ui/src/widgets/settings_page.rs	1167	render_settings_content	selectable_value	Light
+Settings	crates/ui/src/widgets/settings_page.rs	1172	render_settings_content	selectable_value	Dark
+Settings	crates/ui/src/widgets/settings_page.rs	1173	render_settings_content	selectable_value	Light
+Settings	crates/ui/src/widgets/settings_page.rs	1176	render_settings_content	checkbox	Always on top
+Settings	crates/ui/src/widgets/settings_page.rs	1187	render_settings_content	Slider::new	—
+Settings	crates/ui/src/widgets/settings_page.rs	1196	render_settings_content	Slider::new	—
+Settings	crates/ui/src/widgets/settings_page.rs	1207	render_settings_content	Slider::new	—
+Settings	crates/ui/src/widgets/settings_page.rs	1218	render_settings_content	Slider::new	—
+Settings	crates/ui/src/widgets/settings_page.rs	1255	render_settings_content	checkbox	Auto
+Settings	crates/ui/src/widgets/settings_page.rs	1258	render_settings_content	Slider::new	 pt
+Settings	crates/ui/src/widgets/settings_page.rs	1275	render_settings_content	selectable_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1280	render_settings_content	selectable_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1287	render_settings_content	selectable_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1292	render_settings_content	selectable_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1298	render_settings_content	checkbox	Show sidebar in sidebar mode
+Settings	crates/ui/src/widgets/settings_page.rs	1299	render_settings_content	checkbox	Show analytics panel
+Settings	crates/ui/src/widgets/settings_page.rs	1301	render_settings_content	checkbox	Show IRC status panel
+Settings	crates/ui/src/widgets/settings_page.rs	1316	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1320	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1324	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1328	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1332	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1350	render_settings_content	checkbox	Show message timestamps
+Settings	crates/ui/src/widgets/settings_page.rs	1352	render_settings_content	checkbox	Use 24-hour clock
+Settings	crates/ui/src/widgets/settings_page.rs	1353	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1358	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1362	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1370	render_settings_content	Slider::new	lines
+Settings	crates/ui/src/widgets/settings_page.rs	1377	render_settings_content	Slider::new	lines
+Settings	crates/ui/src/widgets/settings_page.rs	1392	render_settings_content	radio_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1401	render_settings_content	radio_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1413	render_settings_content	radio_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1418	render_settings_content	radio_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	1425	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1465	render_settings_content	TextEdit::singleline	Label
+Settings	crates/ui/src/widgets/settings_page.rs	1467	render_settings_content	hint_text	Label
+Settings	crates/ui/src/widgets/settings_page.rs	1470	render_settings_content	TextEdit::singleline	/timeout {user} 600
+Settings	crates/ui/src/widgets/settings_page.rs	1472	render_settings_content	hint_text	/timeout {user} 600
+Settings	crates/ui/src/widgets/settings_page.rs	1476	render_settings_content	Button::new	×
+Settings	crates/ui/src/widgets/settings_page.rs	1481	render_settings_content	on_hover_text	Delete moderation preset
+Settings	crates/ui/src/widgets/settings_page.rs	1493	render_settings_content	button	+ Add preset
+Settings	crates/ui/src/widgets/settings_page.rs	1519	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	1542	render_settings_content	TextEdit::singleline	word
+Settings	crates/ui/src/widgets/settings_page.rs	1543	render_settings_content	hint_text	word
+Settings	crates/ui/src/widgets/settings_page.rs	1549	render_settings_content	button	Add
+Settings	crates/ui/src/widgets/settings_page.rs	1594	render_settings_content	small_button	—
+Settings	crates/ui/src/widgets/settings_page.rs	1659	render_settings_content	checkbox	Enabled
+Settings	crates/ui/src/widgets/settings_page.rs	1668	render_settings_content	checkbox	Case sensitive
+Settings	crates/ui/src/widgets/settings_page.rs	1669	render_settings_content	checkbox	Visual alert
+Settings	crates/ui/src/widgets/settings_page.rs	1670	render_settings_content	checkbox	Sound
+Settings	crates/ui/src/widgets/settings_page.rs	1717	render_settings_content	button	+ Add rule
+Settings	crates/ui/src/widgets/settings_page.rs	1738	render_settings_content	TextEdit::multiline	—
+Settings	crates/ui/src/widgets/settings_page.rs	1768	render_settings_content	TextEdit::multiline	—
+Settings	crates/ui/src/widgets/settings_page.rs	1826	render_settings_content	checkbox	Enabled
+Settings	crates/ui/src/widgets/settings_page.rs	1828	render_settings_content	TextEdit::singleline	Filter name
+Settings	crates/ui/src/widgets/settings_page.rs	1829	render_settings_content	hint_text	Filter name
+Settings	crates/ui/src/widgets/settings_page.rs	1837	render_settings_content	checkbox	Match the sender's username
+Settings	crates/ui/src/widgets/settings_page.rs	1841	render_settings_content	selectable_value	Hide
+Settings	crates/ui/src/widgets/settings_page.rs	1842	render_settings_content	selectable_value	Dim
+Settings	crates/ui/src/widgets/settings_page.rs	1896	render_settings_content	button	+ Add filter
+Settings	crates/ui/src/widgets/settings_page.rs	1935	render_settings_content	TextEdit::singleline	login
+Settings	crates/ui/src/widgets/settings_page.rs	1936	render_settings_content	hint_text	login
+Settings	crates/ui/src/widgets/settings_page.rs	1938	render_settings_content	TextEdit::singleline	Alias
+Settings	crates/ui/src/widgets/settings_page.rs	1939	render_settings_content	hint_text	Alias
+Settings	crates/ui/src/widgets/settings_page.rs	1942	render_settings_content	TextEdit::singleline	All channels
+Settings	crates/ui/src/widgets/settings_page.rs	1943	render_settings_content	hint_text	All channels
+Settings	crates/ui/src/widgets/settings_page.rs	1947	render_settings_content	checkbox	Case-sensitive login
+Settings	crates/ui/src/widgets/settings_page.rs	1948	render_settings_content	checkbox	Use nickname in mentions
+Settings	crates/ui/src/widgets/settings_page.rs	1950	render_settings_content	button	Remove nickname
+Settings	crates/ui/src/widgets/settings_page.rs	1961	render_settings_content	button	+ Add nickname
+Settings	crates/ui/src/widgets/settings_page.rs	1995	render_settings_content	checkbox	Enabled
+Settings	crates/ui/src/widgets/settings_page.rs	1997	render_settings_content	TextEdit::singleline	login or regular expression
+Settings	crates/ui/src/widgets/settings_page.rs	1998	render_settings_content	hint_text	login or regular expression
+Settings	crates/ui/src/widgets/settings_page.rs	2000	render_settings_content	checkbox	Regular expression
+Settings	crates/ui/src/widgets/settings_page.rs	2001	render_settings_content	checkbox	Case sensitive
+Settings	crates/ui/src/widgets/settings_page.rs	2009	render_settings_content	button	Remove user
+Settings	crates/ui/src/widgets/settings_page.rs	2020	render_settings_content	button	+ Add ignored user
+Settings	crates/ui/src/widgets/settings_page.rs	2050	render_settings_content	checkbox	Enabled
+Settings	crates/ui/src/widgets/settings_page.rs	2052	render_settings_content	TextEdit::singleline	Phrase or regular expression
+Settings	crates/ui/src/widgets/settings_page.rs	2053	render_settings_content	hint_text	Phrase or regular expression
+Settings	crates/ui/src/widgets/settings_page.rs	2055	render_settings_content	checkbox	Regular expression
+Settings	crates/ui/src/widgets/settings_page.rs	2056	render_settings_content	checkbox	Case sensitive
+Settings	crates/ui/src/widgets/settings_page.rs	2064	render_settings_content	ComboBox::from_id_salt	phrase_action
+Settings	crates/ui/src/widgets/settings_page.rs	2072	render_settings_content	selectable_value	Block
+Settings	crates/ui/src/widgets/settings_page.rs	2073	render_settings_content	selectable_value	Replace
+Settings	crates/ui/src/widgets/settings_page.rs	2074	render_settings_content	selectable_value	Highlight only
+Settings	crates/ui/src/widgets/settings_page.rs	2075	render_settings_content	selectable_value	Mention only
+Settings	crates/ui/src/widgets/settings_page.rs	2079	render_settings_content	TextEdit::singleline	Replacement text
+Settings	crates/ui/src/widgets/settings_page.rs	2080	render_settings_content	hint_text	Replacement text
+Settings	crates/ui/src/widgets/settings_page.rs	2082	render_settings_content	button	Remove phrase
+Settings	crates/ui/src/widgets/settings_page.rs	2093	render_settings_content	button	+ Add ignored phrase
+Settings	crates/ui/src/widgets/settings_page.rs	2139	render_settings_content	TextEdit::multiline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2148	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2179	render_settings_content	radio_value	off
+Settings	crates/ui/src/widgets/settings_page.rs	2180	render_settings_content	radio_value	—
+Settings	crates/ui/src/widgets/settings_page.rs	2185	render_settings_content	radio_value	on
+Settings	crates/ui/src/widgets/settings_page.rs	2203	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2207	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2211	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2217	render_settings_content	checkbox	Kick compatibility (beta)
+Settings	crates/ui/src/widgets/settings_page.rs	2218	render_settings_content	checkbox	IRC chat compatibility (beta)
+Settings	crates/ui/src/widgets/settings_page.rs	2226	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2244	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2267	render_settings_content	button	Open Twitch sign-in
+Settings	crates/ui/src/widgets/settings_page.rs	2290	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2295	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2306	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2313	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2338	render_settings_content	button	Reload plugins
+Settings	crates/ui/src/widgets/settings_page.rs	2386	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2387	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2392	render_settings_content	TextEdit::singleline	best
+Settings	crates/ui/src/widgets/settings_page.rs	2393	render_settings_content	hint_text	best
+Settings	crates/ui/src/widgets/settings_page.rs	2398	render_settings_content	TextEdit::singleline	--twitch-disable-ads
+Settings	crates/ui/src/widgets/settings_page.rs	2399	render_settings_content	hint_text	--twitch-disable-ads
+Settings	crates/ui/src/widgets/settings_page.rs	2404	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2405	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2412	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2413	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2423	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2426	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2433	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2436	render_settings_content	hint_text	best
+Settings	crates/ui/src/widgets/settings_page.rs	2443	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2446	render_settings_content	hint_text	--twitch-disable-ads
+Settings	crates/ui/src/widgets/settings_page.rs	2453	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2454	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2461	render_settings_content	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	2464	render_settings_content	hint_text	—
+Settings	crates/ui/src/widgets/settings_page.rs	2477	render_settings_content	TextEdit::singleline	paste your twitch.tv `auth-token` cookie
+Settings	crates/ui/src/widgets/settings_page.rs	2479	render_settings_content	hint_text	paste your twitch.tv `auth-token` cookie
+Settings	crates/ui/src/widgets/settings_page.rs	2518	render_settings_content	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2543	render_settings_content	button	Check now
+Settings	crates/ui/src/widgets/settings_page.rs	2556	render_settings_content	Button::new	—
+Settings	crates/ui/src/widgets/settings_page.rs	2563	render_settings_content	button	Skip this version
+Settings	crates/ui/src/widgets/settings_page.rs	2568	render_settings_content	button	Open release page
+Settings	crates/ui/src/widgets/settings_page.rs	2597	render_name_paint_controls	checkbox	Show 7TV name paints
+Settings	crates/ui/src/widgets/settings_page.rs	2599	render_name_paint_controls	checkbox	Show paint shadows
+Settings	crates/ui/src/widgets/settings_page.rs	2601	render_name_paint_controls	checkbox	—
+Settings	crates/ui/src/widgets/settings_page.rs	2605	render_name_paint_controls	on_hover_text	Use a wider blur for paint shadows.
+Settings	crates/ui/src/widgets/settings_page.rs	2682	show_settings_page	Window::new	Settings
+Settings	crates/ui/src/widgets/settings_page.rs	2948	settings_escape_restores_search_focus_on_immediate_reopen	Window::new	Other window
+Settings	crates/ui/src/widgets/settings_page.rs	2950	settings_escape_restores_search_focus_on_immediate_reopen	TextEdit::singleline	—
+Settings	crates/ui/src/widgets/settings_page.rs	3050	attach_menu	context_menu	Search actions
+Settings	crates/ui/src/widgets/settings_page.rs	3113	settings_escape_leaves_another_windows_keyboard_focus_alone	Window::new	Other window
+Settings	crates/ui/src/widgets/settings_page.rs	3114	settings_escape_leaves_another_windows_keyboard_focus_alone	TextEdit::singleline	—
+Navigation	crates/ui/src/widgets/split_header.rs	121	show_split_header	icon_button	—
+Navigation	crates/ui/src/widgets/split_header.rs	134	show_split_header	icon_menu_button	—
+Navigation	crates/ui/src/widgets/split_header.rs	146	show_split_header	icon_button	—
+Navigation	crates/ui/src/widgets/split_header.rs	226	show_split_header	context_menu	—
+Navigation	crates/ui/src/widgets/split_header.rs	232	show_split_header	on_hover_text	—
+Navigation	crates/ui/src/widgets/split_header.rs	302	show_split_menu_contents	Button::new	—
+Navigation	crates/ui/src/widgets/split_header.rs	313	show_split_menu_contents	Button::new	Reopen closed split
+Navigation	crates/ui/src/widgets/split_header.rs	323	show_split_menu_contents	button	Pane filters
+Navigation	crates/ui/src/widgets/split_header.rs	335	show_split_menu_contents	button	—
+Navigation	crates/ui/src/widgets/split_header.rs	345	show_split_menu_contents	button	Open in new window
+Navigation	crates/ui/src/widgets/split_header.rs	353	show_split_menu_contents	button	Open overlay
+Navigation	crates/ui/src/widgets/split_header.rs	360	show_split_menu_contents	button	Manage chat windows
+Navigation	crates/ui/src/widgets/split_header.rs	368	show_split_menu_contents	button	Close split
+Navigation	crates/ui/src/widgets/split_header.rs	377	show_split_menu_contents	Button::new	Close other splits
+Accounts	crates/ui/src/widgets/unsent_messages.rs	70	show_for_account	Window::new	Unsent messages
+Accounts	crates/ui/src/widgets/unsent_messages.rs	82	show_for_account	TopBottomPanel::bottom	unsent_messages_actions
+Accounts	crates/ui/src/widgets/unsent_messages.rs	88	show_for_account	Button::new	Restore draft
+Accounts	crates/ui/src/widgets/unsent_messages.rs	89	show_for_account	button	Copy message
+Accounts	crates/ui/src/widgets/unsent_messages.rs	90	show_for_account	button	Dismiss
+Accounts	crates/ui/src/widgets/unsent_messages.rs	111	show_for_account	TextEdit::multiline	unsent_message_draft
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1003	render_moderation_tab	TextEdit::singleline	e.g. spam, hate speech...
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1004	render_moderation_tab	hint_text	e.g. spam, hate speech...
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1022	render_moderation_tab	button	—
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1040	render_moderation_tab	TextEdit::singleline	custom (s)
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1041	render_moderation_tab	hint_text	custom (s)
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1045	render_moderation_tab	Button::new	Go
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1067	render_moderation_tab	Button::new	Untimeout / Unban
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1088	render_moderation_tab	Button::new	Hide this user's messages locally
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1089	render_moderation_tab	on_hover_text	Removes visible messages from this user in the current channel only.
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1104	render_moderation_tab	button	Open mod view
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1109	render_moderation_tab	button	Open AutoMod
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1116	render_moderation_tab	button	In-app mod tools
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1121	render_moderation_tab	button	Unban requests
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1138	render_moderation_tab	Button::new	Warn
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1149	render_moderation_tab	button	Monitor
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1156	render_moderation_tab	button	Restrict
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1163	render_moderation_tab	button	Unmonitor
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1170	render_moderation_tab	button	Unrestrict
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1186	render_moderation_tab	Button::new	Confirm ban
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1195	render_moderation_tab	Button::new	Cancel
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1213	render_moderation_tab	Button::new	Ban user
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1238	render_ivr_logs_tab	Button::new	Open in Browser
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1251	render_ivr_logs_tab	Button::new	↻ Refresh
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1442	show	Window::new	—
+People and moderation	crates/ui/src/widgets/user_profile_popup.rs	1609	small_action_btn	Button::new	—
+Navigation	crates/ui/src/workspace_navigation.rs	11	show_workspace_navigation	SidePanel::left	workspace_navigation
+Navigation	crates/ui/src/workspace_navigation.rs	24	show_workspace_navigation	rail_button	Join a channel
+Navigation	crates/ui/src/workspace_navigation.rs	27	show_workspace_navigation	rail_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	35	show_workspace_navigation	rail_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	48	show_workspace_navigation	icon_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	78	show_workspace_navigation	rail_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	93	show_workspace_navigation	rail_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	101	show_workspace_navigation	icon_menu_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	116	show_workspace_navigation	button	Switch channel or window
+Navigation	crates/ui/src/workspace_navigation.rs	125	show_workspace_navigation	button	—
+Navigation	crates/ui/src/workspace_navigation.rs	130	show_workspace_navigation	selectable_label	Use top tabs
+Navigation	crates/ui/src/workspace_navigation.rs	138	show_workspace_navigation	selectable_label	Chatter analytics
+Navigation	crates/ui/src/workspace_navigation.rs	145	show_workspace_navigation	selectable_label	Performance
+Navigation	crates/ui/src/workspace_navigation.rs	153	show_workspace_navigation	selectable_label	IRC status
+Navigation	crates/ui/src/workspace_navigation.rs	166	rail_button	rail_button	—
+Navigation	crates/ui/src/workspace_navigation.rs	167	rail_button	icon_button	—
+App and shared controls	crates/app/src/main.rs	572	main	ViewportBuilder::default	Crust
+App and shared controls	plugins/api_tour_plugin/init.lua	393	module	register_command	apitour
+App and shared controls	plugins/c9_api_expansion_demo/init.lua	118	module	register_command	c9filter
+App and shared controls	plugins/c9_api_expansion_demo/init.lua	123	module	register_command	c9sounds
+App and shared controls	plugins/c9_api_expansion_demo/init.lua	128	module	register_command	c9hotkeys
+App and shared controls	plugins/c9_api_expansion_demo/init.lua	133	module	register_command	c9uploads
+App and shared controls	plugins/channel_toolbox_plugin/init.lua	98	module	register_command	chatbox
+App and shared controls	plugins/clock_usage_plugin/init.lua	336	module	register_window	—
+App and shared controls	plugins/clock_usage_plugin/init.lua	393	module	register_command	crusttime
+App and shared controls	plugins/event_callback_demo_plugin/init.lua	101	module	register_command	eventdemo
+App and shared controls	plugins/hello_plugin/init.lua	12	module	register_command	hello
+App and shared controls	plugins/loader_progress_demo_plugin/init.lua	78	module	register_command	loadwatch
+App and shared controls	plugins/stateful_counter_plugin/init.lua	106	module	register_command	counter
+App and shared controls	plugins/timer_plugin/init.lua	9	module	register_command	timer
+App and shared controls	plugins/ui_host_panel_demo_plugin/init.lua	19	module	register_host_panel	—
+App and shared controls	plugins/ui_host_panel_demo_plugin/init.lua	53	module	register_host_panel	—
+App and shared controls	plugins/ui_host_panel_demo_plugin/init.lua	74	module	register_host_panel	—
+App and shared controls	plugins/ui_host_panels_demo_plugin/init.lua	7	module	register_host_panel	—
+App and shared controls	plugins/ui_host_panels_demo_plugin/init.lua	37	module	register_host_panel	—
+App and shared controls	plugins/ui_host_panels_demo_plugin/init.lua	59	module	register_host_panel	—
+App and shared controls	plugins/ui_host_panels_demo_plugin/init.lua	84	module	register_command	hostpanelsdemo
+App and shared controls	plugins/ui_settings_demo_plugin/init.lua	6	module	register_settings_page	—
+App and shared controls	plugins/ui_window_showcase_plugin/init.lua	8	module	register_window	—
+App and shared controls	plugins/ui_window_showcase_plugin/init.lua	134	module	register_command	uishowcase

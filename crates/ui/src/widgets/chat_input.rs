@@ -635,7 +635,6 @@ struct ComposerLayout {
     counter_inline: bool,
     show_send: bool,
     controls_width: f32,
-    minimum_text_width: f32,
 }
 
 impl ComposerLayout {
@@ -662,26 +661,55 @@ impl ComposerLayout {
             counter_inline,
             show_send,
             controls_width: controls_width + if show_send { send_width + gap } else { 0.0 },
-            minimum_text_width,
         }
     }
 }
 
-/// Extra tray height when a Twitch draft's counter needs its own row.
-pub(crate) fn chat_input_counter_height(
+fn draft_height(ctx: &egui::Context, text: &str, width: f32) -> f32 {
+    let base = (t::chat_font_size() + 16.0).max(t::bar_h());
+    if text.is_empty() { return base; }
+    let mut layout = egui::text::LayoutJob::simple(
+        text.to_owned(), t::body(), t::text_primary(), (width - 16.0).max(1.0),
+    );
+    layout.wrap.max_rows = 3;
+    ctx.fonts(|fonts| (fonts.layout_job(layout).size().y + 12.0).max(base))
+}
+
+/// Space above and below a one-line editor, shared by the root, splits and detached windows.
+pub(crate) fn chat_input_extra_height(
     ctx: &egui::Context,
     outer_width: f32,
     channel: &ChannelId,
     text: &str,
 ) -> f32 {
-    if text.is_empty() || channel.is_irc() || channel.is_kick() {
-        return 0.0;
-    }
     let inner_width = outer_width - (t::INPUT_MARGIN.left + t::INPUT_MARGIN.right) as f32;
-    if ComposerLayout::new(inner_width, true).counter_inline {
-        return 0.0;
+    let counter = channel.is_twitch() && !text.is_empty();
+    let layout = ComposerLayout::new(inner_width, counter);
+    let row_gap = ctx.style().spacing.item_spacing.y;
+    let caption = ctx.fonts(|fonts| fonts.row_height(&t::small())) + row_gap;
+    let counter_height = if counter && !layout.counter_inline {
+        ctx.fonts(|fonts| fonts.row_height(&t::tiny())) + row_gap
+    } else { 0.0 };
+    caption + counter_height + draft_height(ctx, text, inner_width - layout.controls_width)
+        - (t::chat_font_size() + 16.0).max(t::bar_h())
+}
+
+fn composer_caption(channel: &ChannelId, username: Option<&str>, logged_in: bool) -> String {
+    if let Some(target) = channel.irc_target() {
+        let destination = if channel.is_irc_server_tab() { "Server commands".to_owned() } else { channel.irc_name() };
+        let server = if target.port == if target.tls { 6697 } else { 6667 } {
+            target.host
+        } else {
+            format!("{}:{}", target.host, target.port)
+        };
+        return match username {
+            Some(nick) => format!("{destination}  ·  {nick} on {server}"),
+            None => format!("{destination}  ·  IRC on {server}"),
+        };
     }
-    ctx.fonts(|fonts| fonts.row_height(&t::tiny())) + ctx.style().spacing.item_spacing.y
+    if channel.is_kick() { return format!("#{}  ·  Kick · Read only", channel.display_name()); }
+    let account = if logged_in { username.unwrap_or("Signed in") } else { "Reading anonymously" };
+    format!("#{}  ·  Twitch · {account}", channel.display_name())
 }
 
 fn show_character_counter(ui: &mut Ui, count: usize) {
@@ -1303,6 +1331,10 @@ impl<'a> ChatInput<'a> {
             .fill(t::bg_surface())
             .inner_margin(t::INPUT_MARGIN)
             .show(ui, |ui| {
+                let caption = composer_caption(self.channel, self.username, self.logged_in);
+                let destination = ui.add(egui::Label::new(
+                    RichText::new(&caption).font(t::small()).color(t::text_secondary()),
+                ).truncate()).on_hover_text(&caption);
                 let mut counter_below = None;
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = t::TOOLBAR_SPACING;
@@ -1310,40 +1342,7 @@ impl<'a> ChatInput<'a> {
                     let is_twitch_channel = !self.channel.is_irc() && !self.channel.is_kick();
                     let show_counter = is_twitch_channel && !buf.is_empty();
                     let layout = ComposerLayout::new(input_width, show_counter);
-                    let input_h = (t::chat_font_size() + 16.0).max(t::bar_h());
-                    if input_width > 300.0 {
-                        if let Some(name) = self.username.filter(|name| !name.trim().is_empty()) {
-                            let label = format!("{name}:");
-                            let label_width = ui.fonts(|fonts| {
-                                fonts
-                                    .layout_no_wrap(label.clone(), t::small(), t::accent())
-                                    .size()
-                                    .x
-                            });
-                            if input_width
-                                - layout.controls_width
-                                - label_width
-                                - t::TOOLBAR_SPACING.x
-                                >= layout.minimum_text_width
-                            {
-                                // Reserve the same height as the editor so the
-                                // username stays vertically centered.
-                                let (label_rect, label_response) = ui.allocate_exact_size(
-                                    egui::vec2(label_width, input_h),
-                                    egui::Sense::hover(),
-                                );
-                                ui.painter().text(
-                                    label_rect.left_center(),
-                                    egui::Align2::LEFT_CENTER,
-                                    label,
-                                    t::small(),
-                                    t::accent(),
-                                );
-                                label_response.on_hover_text(format!("Chatting as {name}"));
-                            }
-                        }
-                    }
-
+                    let input_h = draft_height(ui.ctx(), buf, input_width - layout.controls_width);
                     // Queries stop at the caret, so editing an earlier word leaves the suffix intact.
                     let pre_cursor = cursor_byte_index(ui.ctx(), text_edit_id, buf);
                     let pre_query = &buf[..pre_cursor];
@@ -1424,6 +1423,7 @@ impl<'a> ChatInput<'a> {
                     let mut send_keep_pressed = false;
                     let mut unused_enter = false;
 
+                    let multiline = input_h > (t::chat_font_size() + 16.0).max(t::bar_h()) + 1.0;
                     if input_had_focus {
                         ui.input_mut(|i| {
                             reverse_tab = self.consume_action(i, HotkeyAction::InputCompletePrev);
@@ -1436,7 +1436,7 @@ impl<'a> ChatInput<'a> {
                                     Key::ArrowUp,
                                 )
                             } else {
-                                self.consume_action(i, HotkeyAction::InputHistoryPrev)
+                                !multiline && self.consume_action(i, HotkeyAction::InputHistoryPrev)
                             };
                             consumed_down = if autocomplete_active {
                                 crate::app::consume_exact_key(
@@ -1445,23 +1445,22 @@ impl<'a> ChatInput<'a> {
                                     Key::ArrowDown,
                                 )
                             } else {
-                                self.consume_action(i, HotkeyAction::InputHistoryNext)
+                                !multiline && self.consume_action(i, HotkeyAction::InputHistoryNext)
                             };
                             send_keep_pressed = self.consume_send(i, true).is_some();
                             let send = self.consume_send(i, false);
                             consumed_enter =
                                 matches!(send, Some(SendShortcut::Primary)) && autocomplete_active;
                             send_pressed = send.is_some() && !consumed_enter;
-                            // Enter has no other operation in a single-line
-                            // composer after its send binding is removed.
+                            // Alt+Enter adds a line unless a configured send shortcut consumed it.
                             i.events.retain(|event| {
                                 let enter = matches!(
                                     event,
                                     egui::Event::Key {
-                                        key: Key::Enter,
+                                        key: Key::Enter, modifiers,
                                         pressed: true,
                                         ..
-                                    }
+                                    } if !modifiers.matches_exact(egui::Modifiers::ALT)
                                 );
                                 unused_enter |= enter;
                                 !enter
@@ -1476,37 +1475,46 @@ impl<'a> ChatInput<'a> {
                         || send_keep_pressed
                         || unused_enter;
 
-                    let hint_text = if self.logged_in {
-                        if let Some(name) = self.username.filter(|n| !n.trim().is_empty()) {
-                            format!("Send messages as {name}...")
-                        } else {
-                            "Send a message...".to_owned()
-                        }
-                    } else if let Some(name) = self.username.filter(|n| !n.trim().is_empty()) {
-                        format!("Send messages as {name} after login (/help for local commands)")
+                    let hint_text = if self.channel.is_irc_server_tab() {
+                        "Enter an IRC command"
+                    } else if self.channel.is_kick() {
+                        "Use /help for local commands"
+                    } else if self.channel.is_irc() || self.logged_in {
+                        "Write a message"
                     } else {
-                        "Log in to send messages (/help for local commands)".to_owned()
+                        "Sign in to chat, or type /help"
                     };
                     let text_width = (ui.available_width() - layout.controls_width).max(40.0);
                     // Input box grows with chat font so text never clips.
                     let te_output = ui
-                        .allocate_ui(egui::vec2(text_width, input_h), |ui| {
-                            egui::TextEdit::singleline(buf)
-                                .id(text_edit_id)
-                                .interactive(!history_search_active)
-                                .hint_text(hint_text)
-                                .text_color(t::text_primary())
-                                .font(t::body())
-                                .margin(egui::Margin::symmetric(6, 6))
-                                .frame(true)
-                                .min_size(egui::vec2(text_width, input_h))
-                                // Prevent egui from cycling keyboard focus away on Tab;
-                                // we handle Tab ourselves for autocomplete.
-                                .lock_focus(true)
-                                .show(ui)
+                        .allocate_ui_with_layout(egui::vec2(text_width, input_h), egui::Layout::top_down(egui::Align::Min), |ui| {
+                            egui::ScrollArea::vertical()
+                                .id_salt(text_edit_id.with("draft_scroll"))
+                                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                                .min_scrolled_height(0.0)
+                                .max_height(input_h)
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| {
+                                    egui::TextEdit::multiline(buf)
+                                        .desired_rows(1)
+                                        .desired_width(text_width)
+                                        .return_key(egui::KeyboardShortcut::new(egui::Modifiers::ALT, Key::Enter))
+                                        .id(text_edit_id)
+                                        .interactive(!history_search_active)
+                                        .hint_text(hint_text)
+                                        .text_color(t::text_primary())
+                                        .font(t::body())
+                                        .margin(egui::Margin::symmetric(6, 6))
+                                        .frame(true)
+                                        .min_size(egui::vec2(text_width, input_h))
+                                        // Prevent egui from cycling keyboard focus away on Tab;
+                                        // we handle Tab ourselves for autocomplete.
+                                        .lock_focus(true)
+                                        .show(ui)
+                                }).inner
                         })
                         .inner;
-                    let resp = te_output.response;
+                    let resp = te_output.response.labelled_by(destination.id);
                     let ac_id = text_edit_id.with("autocomplete_selection");
                     let tab_id = text_edit_id.with("tab_complete_state");
                     let hist_id = text_edit_id.with("msg_history_state");
@@ -1886,7 +1894,9 @@ impl<'a> ChatInput<'a> {
                     let can_submit = !history_search_active
                         && !twitch_over_limit
                         && !buf.trim().is_empty()
-                        && (self.logged_in || is_slash_input);
+                        && (is_slash_input
+                            || self.channel.is_irc()
+                            || (self.channel.is_twitch() && self.logged_in));
 
                     if send_pressed || send_keep_pressed {
                         resp.request_focus();
@@ -1930,7 +1940,9 @@ impl<'a> ChatInput<'a> {
                         );
                         let send_btn = if twitch_over_limit && is_twitch_channel {
                             send_btn.on_hover_text("Twitch messages are limited to 500 characters")
-                        } else if !self.logged_in && !is_slash_input && !buf.trim().is_empty() {
+                        } else if self.channel.is_kick() && !is_slash_input {
+                            send_btn.on_hover_text("Kick chat is read only")
+                        } else if self.channel.is_twitch() && !self.logged_in && !is_slash_input && !buf.trim().is_empty() {
                             send_btn.on_hover_text("Anonymous mode can run slash commands only")
                         } else {
                             send_btn
@@ -3639,7 +3651,7 @@ mod tests {
                     .show(ctx, |ui| {
                         let height = (t::chat_font_size() + 16.0).max(t::bar_h())
                             + (t::INPUT_MARGIN.top + t::INPUT_MARGIN.bottom) as f32
-                            + chat_input_counter_height(
+                            + chat_input_extra_height(
                                 ctx,
                                 width,
                                 &ChannelId::new("example"),
@@ -3653,7 +3665,9 @@ mod tests {
                                 ui.set_clip_rect(tray);
                                 let id = ui.id().with("chat_input");
                                 result = Some(show_test_input(ui, buf, &[], focus, false));
-                                field = ctx.read_response(id).unwrap().rect;
+                                let response = ctx.read_response(id).unwrap();
+                                field = response.interact_rect;
+                                assert!(field.width() > 24.0 && field.height() >= t::body().size);
                             });
                     });
             },
@@ -3672,7 +3686,7 @@ mod tests {
     }
 
     #[test]
-    fn username_label_is_vertically_centered_on_the_editor() {
+    fn composer_destination_and_account_stay_visible_above_the_editor() {
         let ctx = egui::Context::default();
         let mut buf = String::new();
         let mut editor = egui::Rect::NOTHING;
@@ -3710,13 +3724,8 @@ mod tests {
                 });
             },
         );
-        let label = visible_input_text(&output, "tester:").expect("username is drawn");
-        assert!(
-            (label.center().y - editor.center().y).abs() <= 1.0,
-            "username center {} differs from editor center {}",
-            label.center().y,
-            editor.center().y,
-        );
+        let label = visible_input_text(&output, "#example  ·  Twitch · tester").expect("destination and account");
+        assert!(label.bottom() <= editor.top());
     }
 
     fn completion_menu_frame(
@@ -3765,7 +3774,7 @@ mod tests {
                             .max(t::chat_font_size())
                             + 16.0
                             + (t::INPUT_MARGIN.top + t::INPUT_MARGIN.bottom) as f32
-                            + chat_input_counter_height(ctx, viewport.x, &channel, buf);
+                            + chat_input_extra_height(ctx, viewport.x, &channel, buf);
                         egui::TopBottomPanel::bottom("completion_menu_tray")
                             .exact_height(height)
                             .frame(egui::Frame::NONE)

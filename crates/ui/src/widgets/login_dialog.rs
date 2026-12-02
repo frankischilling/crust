@@ -219,8 +219,8 @@ impl LoginDialog {
                         // Add-account form / button
                         if self.show_add_form {
                             ui.add_space(6.0);
-                            ui.label(
-                                RichText::new("Paste your Twitch OAuth token:")
+                            let caption = ui.label(
+                                RichText::new("Twitch OAuth token")
                                     .font(t::small())
                                     .color(t::text_secondary()),
                             );
@@ -233,6 +233,8 @@ impl LoginDialog {
                                     .password(true)
                                     .desired_width((ui.available_width() - 8.0).max(96.0)),
                             );
+                            let resp = resp.labelled_by(caption.id);
+                            if resp.changed() { self.error_msg = None; }
                             if std::mem::take(&mut self.focus_token) {
                                 resp.request_focus();
                             }
@@ -245,11 +247,10 @@ impl LoginDialog {
                             ui.add_space(6.0);
                             ui.horizontal_wrapped(|ui| {
                                 if (ui
-                                    .add_sized(
-                                        [84.0, t::bar_h()],
-                                        egui::Button::new(
-                                            RichText::new("Add account").font(t::small()),
-                                        ),
+                                    .add_enabled(
+                                        !self.token_buf.trim().is_empty(),
+                                        egui::Button::new(RichText::new("Add account").font(t::small()))
+                                            .min_size(egui::vec2(84.0, t::bar_h())),
                                     )
                                     .clicked()
                                     || submit)

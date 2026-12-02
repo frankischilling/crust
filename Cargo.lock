@@ -1047,7 +1047,6 @@ dependencies = [
  "crust-ui",
  "crust-uploader",
  "crust-webview",
- "directories",
  "eframe",
  "egui",
  "futures-util",
@@ -1072,6 +1071,7 @@ name = "crust-core"
 version = "0.7.2"
 dependencies = [
  "chrono",
+ "directories",
  "once_cell",
  "regex",
  "serde",
@@ -1089,7 +1089,6 @@ dependencies = [
  "async-trait",
  "bytes",
  "crust-core",
- "directories",
  "image",
  "lru",
  "reqwest",
@@ -1124,7 +1123,6 @@ dependencies = [
  "chrono",
  "crust-core",
  "crust-uploader",
- "directories",
  "keyring",
  "rusqlite",
  "serde",
@@ -1164,7 +1162,6 @@ dependencies = [
  "arboard",
  "chrono",
  "crust-core",
- "directories",
  "eframe",
  "egui",
  "egui_extras",
@@ -1183,7 +1180,7 @@ name = "crust-uploader"
 version = "0.7.2"
 dependencies = [
  "chrono",
- "directories",
+ "crust-core",
  "image",
  "regex",
  "reqwest",

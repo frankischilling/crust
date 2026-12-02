@@ -12,7 +12,7 @@ pub fn split_header_height() -> f32 {
         .max(t::icon_btn_sm() + 4.0)
         .max(t::small().size + 4.0)
 }
-const HEADER_PAD_X: f32 = 6.0;
+const HEADER_PAD_X: f32 = 9.0;
 const HEADER_CTRL_GAP: f32 = 3.0;
 
 #[derive(Default, Debug, Clone, Copy)]
@@ -55,7 +55,7 @@ pub fn show_split_header(
     let hdr_rect =
         egui::Rect::from_min_size(pane_rect.min, egui::vec2(pane_w, split_header_height()));
     let hdr_fill = if is_focused {
-        t::tab_selected_bg()
+        t::bg_raised()
     } else {
         t::bg_header()
     };
@@ -67,11 +67,11 @@ pub fn show_split_header(
         egui::Stroke::new(1.0_f32, t::border_subtle()),
     );
     if is_focused {
-        let accent = t::accent();
-        let top_line =
-            egui::Rect::from_min_size(hdr_rect.left_top(), egui::vec2(hdr_rect.width(), 2.0));
-        ui.painter()
-            .rect_filled(top_line, egui::CornerRadius::ZERO, t::alpha(accent, 180));
+        let marker = egui::Rect::from_center_size(
+            egui::pos2(hdr_rect.left() + 3.0, hdr_rect.center().y),
+            egui::vec2(3.0, hdr_rect.height() * 0.55),
+        );
+        ui.painter().rect_filled(marker, 2.0, t::accent());
     }
 
     let mut result = SplitHeaderResult::default();
@@ -153,8 +153,7 @@ pub fn show_split_header(
                 toggle_state: Some(search_open),
                 ..Default::default()
             },
-        )
-        .on_hover_text("Toggle message search (Ctrl+F)");
+        );
         if search.clicked() {
             result.toggle_search_clicked = true;
         }
@@ -208,8 +207,7 @@ pub fn show_split_header(
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     title_ui.set_clip_rect(title_rect.intersect(ui.clip_rect()));
-    let title_resp = title_ui.add_sized(
-        [title_rect.width(), split_header_height()],
+    let title_resp = title_ui.add(
         egui::Label::new(
             RichText::new(title)
                 .font(t::small())
@@ -518,6 +516,27 @@ mod tests {
             let rect = egui::Rect::from_min_size(text.pos, text.galley.size());
             (text.galley.text() == wanted && shape.clip_rect.contains_rect(rect)).then_some(rect)
         })
+    }
+
+    #[test]
+    fn hovering_search_shows_one_tooltip() {
+        let ctx = egui::Context::default();
+        ctx.style_mut(|style| {
+            style.interaction.tooltip_delay = 0.0;
+            style.interaction.show_tooltips_only_when_still = false;
+        });
+        let width = 360.0;
+        let (_, _, close) = header_frame(&ctx, width, Vec::new());
+        let search = close - egui::vec2(2.0 * (t::icon_btn_sm() + HEADER_CTRL_GAP), 0.0);
+        header_frame(&ctx, width, vec![egui::Event::PointerMoved(search)]);
+        let (output, _, _) = header_frame(&ctx, width, Vec::new());
+        let tooltips = output
+            .shapes
+            .iter()
+            .filter(|shape| matches!(&shape.shape, egui::Shape::Text(text)
+                if text.galley.text() == "Toggle message search (Ctrl+F)"))
+            .count();
+        assert_eq!(tooltips, 1);
     }
 
     fn click(

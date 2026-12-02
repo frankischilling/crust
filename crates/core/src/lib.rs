@@ -2,6 +2,7 @@ pub mod badges;
 pub mod commands;
 pub mod emoji;
 pub mod events;
+pub mod profile;
 pub mod filters;
 pub mod format;
 pub mod highlight;
